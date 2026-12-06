@@ -20,8 +20,8 @@ final class EngagementUITests: XCTestCase {
         add(shot)
     }
 
-    /// Tapping the bar shows Cancel, Recent and Trending now; a trending tag runs a search that
-    /// is remembered, a recent can be removed with its x, and Cancel returns to the grid.
+    /// Tapping the bar shows Cancel, Recent and Trending now; a trending tag opens its tag page
+    /// and is remembered, a recent can be removed with its x, and Cancel returns to the grid.
     func testSearchRemembersRecentsAndCanClearThem() throws {
         let app = launch()
         app.openExplore()
@@ -38,9 +38,11 @@ final class EngagementUITests: XCTestCase {
         let tagName = trendingChip.label
         trendingChip.tap()
 
-        // The tag runs as a search; clearing the field shows it under Recent.
-        XCTAssertEqual(field.value as? String, tagName)
-        app.buttons["Clear search"].tap()
+        // The tag opens its page; coming back shows it under Recent.
+        let title = app.staticTexts["tagPage.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "Tag page did not open")
+        XCTAssertEqual(title.label, tagName)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         let recent = app.buttons["recent_\(tagName)"]
         XCTAssertTrue(recent.waitForExistence(timeout: 5), "Search was not remembered.")
         attach(app, "2-recent")
@@ -113,6 +115,10 @@ final class EngagementUITests: XCTestCase {
         XCTAssertTrue(headline.label.contains("zzzz-nothing"), "the empty state should name the search")
         let suggestion = app.buttons["search.noResults.suggestion_Brunch"]
         XCTAssertTrue(suggestion.exists, "no Try instead suggestions")
+        let popular = app.descendants(matching: .any)["search.popularNow"]
+        XCTAssertTrue(popular.waitForExistence(timeout: 10), "no Popular right now under the empty results")
+        XCTAssertTrue(popular.descendants(matching: .any)["explore-tile"].firstMatch.waitForExistence(timeout: 10),
+                      "Popular right now should show looks")
         attach(app, "explore-no-results")
         suggestion.tap()
         XCTAssertEqual(field.value as? String, "Brunch", "the chip should replace the search")
@@ -144,8 +150,9 @@ final class EngagementUITests: XCTestCase {
         XCTAssertTrue(app.buttons["recent_MAYA0002"].waitForExistence(timeout: 5), "Person not remembered in Recent")
     }
 
-    /// The Tags tab shows look counts; tapping a tag shows its looks.
-    func testTagsTabShowsCountsAndOpensLooks() throws {
+    /// The Tags tab shows look counts; a tag opens its page with a count, a Popular / Newest
+    /// toggle and the grid.
+    func testTagsTabShowsCountsAndOpensTagPage() throws {
         let app = launch()
         app.openExplore()
         let field = app.textFields["search.query"]
@@ -158,9 +165,18 @@ final class EngagementUITests: XCTestCase {
         XCTAssertTrue(work.label.hasPrefix("Work · "), "tag row should show its look count, got \(work.label)")
         attach(app, "search-tags")
         work.tap()
-        XCTAssertEqual(field.value as? String, "Work")
-        XCTAssertTrue(app.buttons["search.tab.looks"].isSelected, "tapping a tag should show Looks")
+
+        let title = app.staticTexts["tagPage.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "Tag page did not open")
+        XCTAssertEqual(title.label, "Work")
+        XCTAssertTrue(app.staticTexts["tagPage.count"].exists, "Tag page should show its look count")
         XCTAssertTrue(app.descendants(matching: .any)["explore-tile"].firstMatch.waitForExistence(timeout: 10))
+        let newest = app.buttons["Newest"]
+        XCTAssertTrue(newest.exists, "Popular / Newest toggle missing")
+        newest.tap()
+        XCTAssertTrue(newest.isSelected)
+        XCTAssertTrue(app.descendants(matching: .any)["explore-tile"].firstMatch.waitForExistence(timeout: 10))
+        attach(app, "tag-page")
     }
 
     func testExploreTilesHaveMatchingDimensions() throws {

@@ -7,7 +7,7 @@ struct SearchFocusedPanel: View {
     let trending: [TagCount]
     let onSelectTerm: (String) -> Void
     let onSelectPerson: (RecentPerson) -> Void
-    let onSelectTag: (String) -> Void
+    let onSelectTag: (TagCount) -> Void
     let onRemove: (RecentSearches.Entry) -> Void
     let onClearAll: () -> Void
 
@@ -116,12 +116,12 @@ struct SearchFocusedPanel: View {
             FlowLayout(spacing: Spacing.s) {
                 ForEach(trending) { item in
                     let name = SearchVocabulary.displayName(for: item.tag)
-                    Button { onSelectTag(item.tag) } label: {
+                    Button { onSelectTag(item) } label: {
                         Text(name)
                     }
                     .buttonStyle(ChipButtonStyle(isSelected: false, font: Theme.label, horizontalPadding: 14))
                     .accessibilityLabel(name)
-                    .accessibilityHint("Searches looks tagged \(name)")
+                    .accessibilityHint("Shows looks tagged \(name)")
                     .accessibilityIdentifier("trending_\(item.tag)")
                 }
             }

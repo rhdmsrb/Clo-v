@@ -7,7 +7,7 @@ struct SearchNoResultsTests {
 
     @Test("The headline names the search")
     func headlineNamesTheSearch() {
-        #expect(SearchNoResults.headline(term: "wedding guest") == "No looks for “wedding guest”")
+        #expect(SearchNoResults.headline(term: "wedding guest") == "No results for “wedding guest”")
     }
 
     @Test("The suggestions leave out what was just searched, whatever its case or spacing")

@@ -46,4 +46,11 @@ struct ExplorePager: Equatable {
         }
         return (next, fresh)
     }
+
+    /// `existing` followed by the page's posts not shown yet, and the pager moved on.
+    func merging(_ page: API.FeedPageResult, into existing: [FeedItemDTO]) -> ([FeedItemDTO], ExplorePager) {
+        let (next, freshIDs) = receiving(fetchedCount: page.fetchedCount, ids: page.items.map(\.id))
+        let fresh = Set(freshIDs)
+        return (existing + page.items.filter { fresh.contains($0.id) }, next)
+    }
 }

@@ -5,7 +5,7 @@ enum SearchNoResults {
     static let maxAlternatives = 5
 
     static func headline(term: String) -> String {
-        "No looks for “\(term)”"
+        "No results for “\(term)”"
     }
 
     static let message = "Try another word, or browse something close."

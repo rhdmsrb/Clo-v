@@ -8,7 +8,9 @@ struct SearchResultsView<Looks: View>: View {
     let userId: UUID
     @Binding var tab: SearchResultsTab
     let onSelectPerson: (AuthorInfoWithId) -> Void
-    let onSelectTag: (String) -> Void
+    let onSelectTag: (TagCount) -> Void
+    /// Opens a look from the Popular right now grid under empty People or Tags results.
+    let onOpenLook: (FeedItemDTO) -> Void
     @ViewBuilder let looks: () -> Looks
 
     @State private var people: [AuthorInfoWithId] = []
@@ -64,11 +66,17 @@ struct SearchResultsView<Looks: View>: View {
             looks()
         case .people:
             rows(people.map(SearchTopItem.person), emptyText: "No people match “\(term)”.")
+            if isEmptyAfterLoading(people) { PopularRightNowSection(onOpen: onOpenLook) }
         case .tags:
             rows(tags.map(SearchTopItem.tag), emptyText: "No tags match “\(term)”.")
+            if isEmptyAfterLoading(tags) { PopularRightNowSection(onOpen: onOpenLook) }
         case .looks:
             looks()
         }
+    }
+
+    private func isEmptyAfterLoading<T>(_ items: [T]) -> Bool {
+        items.isEmpty && !isLoading && error == nil
     }
 
     // MARK: - Rows
@@ -117,7 +125,7 @@ struct SearchResultsView<Looks: View>: View {
             .accessibilityHint("Opens their profile")
             .accessibilityIdentifier("search.person_\(person.accountCode)")
         case .tag(let tag):
-            Button { onSelectTag(tag.tag) } label: {
+            Button { onSelectTag(tag) } label: {
                 HStack(spacing: Spacing.m) {
                     Image(systemName: "number")
                         .font(.body.weight(.medium))

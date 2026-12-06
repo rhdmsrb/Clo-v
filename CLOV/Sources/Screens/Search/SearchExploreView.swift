@@ -30,6 +30,9 @@ struct SearchExploreView: View {
     @State private var hasLoadedTrending = false
     @State private var openedPerson: RecentPerson?
     @State private var resultsTab: SearchResultsTab = .top
+    @State private var openedTag: TagCount?
+    /// Looks opened from outside `results` (Popular right now), so the reel can show them.
+    @State private var openedItems: [UUID: FeedItemDTO] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isSearchFocused: Bool
     @Environment(\.isTabActive) private var isTabActive
@@ -89,6 +92,11 @@ struct SearchExploreView: View {
         .navigationDestination(for: FitCheckRoute.self) { route in routeDestination(route) }
         .navigationDestination(item: $openedRoute) { route in routeDestination(route) }
         .navigationDestination(item: $openedPerson) { person in FriendProfileView(person: person.asAuthor) }
+        .navigationDestination(item: $openedTag) { tag in
+            TagPageView(tag: tag, voterId: appState.userId, friendIDs: friendIDs,
+                        isFollowing: { followingIDs.contains($0) },
+                        onToggleFollow: { setFollowing($0, creatorId: $1) })
+        }
     }
 
     @ViewBuilder
@@ -98,7 +106,8 @@ struct SearchExploreView: View {
         } else {
             SearchResultsView(term: searchTerm, userId: appState.userId, tab: $resultsTab,
                               onSelectPerson: { openPerson(RecentPerson($0)) },
-                              onSelectTag: selectTag) {
+                              onSelectTag: openTag,
+                              onOpenLook: openLook) {
                 looksContent
             }
             .padding(.bottom, Self.pagePadding)
@@ -119,6 +128,7 @@ struct SearchExploreView: View {
                 if isEmptyResult {
                     SearchNoResultsView(term: searchTerm, ideas: Self.suggestions, onSearch: applySearch)
                         .padding(.horizontal, Self.pagePadding)
+                    PopularRightNowSection(onOpen: openLook)
                 }
                 ExploreMosaicGrid(items: results, isComplete: !canLoadMore,
                                   onOpen: openLook,
@@ -131,17 +141,20 @@ struct SearchExploreView: View {
 
     private func openLook(_ item: FeedItemDTO) {
         if !searchTerm.isEmpty { record(query) }
+        openedItems[item.id] = item
         openedRoute = FitCheckRoute(id: item.id, photoIndex: nil)
     }
 
-    private func selectTag(_ tag: String) {
-        resultsTab = .looks
-        applySearch(SearchVocabulary.displayName(for: tag))
+    /// Opens the tag page and remembers the tag as a recent search.
+    private func openTag(_ tag: TagCount) {
+        record(SearchVocabulary.displayName(for: tag.tag))
+        isSearchFocused = false
+        openedTag = tag
     }
 
     @ViewBuilder
     private func routeDestination(_ route: FitCheckRoute) -> some View {
-        if let item = results.first(where: { $0.id == route.id }) {
+        if let item = results.first(where: { $0.id == route.id }) ?? openedItems[route.id] {
             FitCheckReelView(
                 item: item,
                 voterId: appState.userId,
@@ -211,7 +224,7 @@ struct SearchExploreView: View {
             trending: trending,
             onSelectTerm: applySearch,
             onSelectPerson: openPerson,
-            onSelectTag: selectTag,
+            onSelectTag: openTag,
             onRemove: { update(recents.removing($0)) },
             onClearAll: { update(recents.cleared()) }
         )
@@ -335,11 +348,7 @@ struct SearchExploreView: View {
 
     /// Applies a page: appends posts not shown yet and moves the pager on.
     private func apply(_ page: API.FeedPageResult, from current: ExplorePager, replacing: Bool) {
-        let (next, freshIDs) = current.receiving(fetchedCount: page.fetchedCount, ids: page.items.map(\.id))
-        let fresh = Set(freshIDs)
-        let newItems = page.items.filter { fresh.contains($0.id) }
-        results = replacing ? newItems : results + newItems
-        pager = next
+        (results, pager) = current.merging(page, into: replacing ? [] : results)
     }
 
     @MainActor
