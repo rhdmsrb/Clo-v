@@ -157,7 +157,7 @@ struct FeedView: View {
         AsyncStateView(isLoading: isLoading, error: error, isEmpty: visibleItems.isEmpty,
                        emptyText: emptyFeedText,
                        topPadding: 40, hasLoaded: hasLoaded,
-                       retry: { await load(refreshGraph: true) }, emptyIcon: "hanger",
+                       retry: { await load(refreshGraph: true) }, emptyIllustration: .photoStack,
                        emptyTitle: "No Fit-Checks yet",
                        emptyActionTitle: "Find friends", emptyAction: { showFriends = true },
                        skeleton: .cards) {

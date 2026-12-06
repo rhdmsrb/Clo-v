@@ -34,7 +34,7 @@ struct PhotoGridSection: View {
                 VStack(spacing: 7) {
                     PhotoSlotView(state: $slot, label: "Photo \(number)")
                     Button { onPickWardrobe(slot.id) } label: {
-                        Label("My Wardrobe", systemImage: "hanger")
+                        Label("My Wardrobe", systemImage: "tshirt")
                             .font(Theme.caption)
                             .foregroundStyle(Theme.accentDeep)
                             .frame(maxWidth: .infinity, minHeight: Theme.minTapSize)

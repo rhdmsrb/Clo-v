@@ -14,6 +14,7 @@ struct AsyncStateView<Content: View>: View {
     var hasLoaded = false
     var retry: (() async -> Void)? = nil
     var emptyIcon: String? = nil
+    var emptyIllustration: EmptyStateView.Illustration? = nil
     var emptyTitle: String? = nil
     var emptyActionTitle: String? = nil
     var emptyAction: (() -> Void)? = nil
@@ -84,6 +85,7 @@ struct AsyncStateView<Content: View>: View {
     private var emptyBlock: some View {
         EmptyStateView(
             icon: emptyIcon,
+            illustration: emptyIllustration,
             title: emptyTitle ?? emptyText,
             message: emptyTitle == nil ? nil : emptyText,
             actionTitle: emptyActionTitle,
