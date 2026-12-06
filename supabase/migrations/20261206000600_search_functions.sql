@@ -5,14 +5,19 @@
 --   post is public / for friends and they are friends / in a group they belong to.
 --   Group and private posts are also left out explicitly, matching the main feeds.
 -- * profiles are readable by every signed-in user already; blocked pairs (either
---   direction) are removed with public.is_blocked_pair, which authenticated may call.
+--   direction) are removed with private.is_blocked_pair, the wrapper RLS uses
+--   (20261206000400: the public helper is no longer callable by clients, and the
+--   private schema is not exposed through the Data API, so this is no block oracle).
+--
+-- Needs 20261206000400_hide_block_helpers (the private schema and its wrapper).
 --
 -- Search terms are LIKE-escaped here, so callers pass plain text.
 --
--- Additive. Rollback: supabase/rollback/20261206000200_search_functions.sql
+-- Additive. Rollback: supabase/rollback/20261206000600_search_functions.sql
 
--- Escapes LIKE wildcards so user text matches literally. Internal helper.
-create or replace function public.search_like_pattern(p_text text)
+-- Escapes LIKE wildcards so user text matches literally. Internal helper, kept in
+-- the private schema so the Data API doesn't list it as an RPC.
+create or replace function private.search_like_pattern(p_text text)
 returns text
 language sql
 immutable
@@ -20,8 +25,8 @@ set search_path = ''
 as $$
     select '%' || replace(replace(replace(left(btrim(coalesce(p_text, '')), 50), '\', '\\'), '%', '\%'), '_', '\_') || '%';
 $$;
-revoke all on function public.search_like_pattern(text) from public, anon;
-grant execute on function public.search_like_pattern(text) to authenticated;
+revoke all on function private.search_like_pattern(text) from public, anon;
+grant execute on function private.search_like_pattern(text) to authenticated;
 
 -- 1. Looks: free text over title, caption, occasion and tags, or one exact tag.
 --    p_sort: 'popular' (votes + 2 x comments) or 'newest'. Returns ids in order;
@@ -46,10 +51,10 @@ as $$
        and (f.expires_at is null or f.expires_at > now())
        and (
              nullif(btrim(coalesce(p_query, '')), '') is null
-             or f.vote_prompt ilike public.search_like_pattern(p_query)
-             or f.caption ilike public.search_like_pattern(p_query)
-             or f.occasion ilike public.search_like_pattern(p_query)
-             or exists (select 1 from unnest(f.tags) t where t ilike public.search_like_pattern(p_query))
+             or f.vote_prompt ilike private.search_like_pattern(p_query)
+             or f.caption ilike private.search_like_pattern(p_query)
+             or f.occasion ilike private.search_like_pattern(p_query)
+             or exists (select 1 from unnest(f.tags) t where t ilike private.search_like_pattern(p_query))
            )
        and (
              nullif(btrim(coalesce(p_tag, '')), '') is null
@@ -95,7 +100,7 @@ as $$
       from labels l
      where l.tag <> ''
        and char_length(btrim(coalesce(p_query, ''))) >= 1
-       and l.tag ilike public.search_like_pattern(p_query)
+       and l.tag ilike private.search_like_pattern(p_query)
      group by l.tag
      order by starts_with(l.tag, lower(btrim(p_query))) desc,
               look_count desc, l.tag
@@ -121,9 +126,9 @@ as $$
       from public.profiles p
      where char_length(btrim(coalesce(p_query, ''))) >= 2
        and p.id <> auth.uid()
-       and (p.nickname ilike public.search_like_pattern(p_query)
-            or p.account_code ilike public.search_like_pattern(p_query))
-       and not public.is_blocked_pair(p.id)
+       and (p.nickname ilike private.search_like_pattern(p_query)
+            or p.account_code ilike private.search_like_pattern(p_query))
+       and not private.is_blocked_pair(p.id)
      order by (lower(p.nickname) = lower(btrim(p_query)) or lower(p.account_code) = lower(btrim(p_query))) desc,
               p.nickname nulls last, p.account_code
      limit greatest(1, least(coalesce(p_limit, 20), 20));
