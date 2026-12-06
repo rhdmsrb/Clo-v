@@ -24,20 +24,25 @@ extension API {
         let ranked: [PopularRow] = try await client
             .rpc("popular_fit_checks", params: PopularParams(pLimit: limit, pOffset: offset, pWindowDays: windowDays))
             .execute().value
-        guard !ranked.isEmpty else { return FeedPageResult(items: [], fetchedCount: 0) }
+        let visible = try await loadRankedFeedItems(ids: ranked.map(\.id))
+        return FeedPageResult(items: visible, fetchedCount: ranked.count)
+    }
 
+    /// Feed rows for ids an RPC ranked, in that order, with prompts and signed
+    /// photos, minus blocked authors. Ids the caller can no longer read are dropped.
+    static func loadRankedFeedItems(ids: [UUID]) async throws -> [FeedItemDTO] {
+        guard !ids.isEmpty else { return [] }
         async let blockedTask = fetchBlockedUserIDs()
         let rows: [FeedItemDTO] = try await client.from("fit_checks")
             .select(feedColumns)
-            .in("id", values: ranked.map(\.id))
+            .in("id", values: ids)
             .execute().value
-        // The IN query has no order; restore the server's popularity order.
+        // The IN query has no order; restore the server's ranking.
         let byID = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let ordered = ranked.compactMap { byID[$0.id] }
+        let ordered = ids.compactMap { byID[$0] }
 
         let blocked = try await blockedTask
         let withPrompts = await attachVotePrompts(ordered)
-        let visible = try await signFeedPhotos(withPrompts.filter { !blocked.contains($0.creatorId) })
-        return FeedPageResult(items: visible, fetchedCount: ranked.count)
+        return try await signFeedPhotos(withPrompts.filter { !blocked.contains($0.creatorId) })
     }
 }

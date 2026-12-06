@@ -7,7 +7,8 @@
 -- SECURITY INVOKER on purpose, like popular_fit_checks: the caller's fit_checks
 -- read policy (can_view_audience: creator, or not blocked and public / friend /
 -- group member) applies, so a count never includes a post the caller can't see.
--- Group and private posts are left out explicitly, matching the main feeds.
+-- Group and private posts, and posts whose voting has ended, are left out, matching
+-- what Search can open (search_fit_checks).
 --
 -- Additive. Rollback: supabase/rollback/20261206000100_trending_tags.sql
 
@@ -25,6 +26,7 @@ as $$
           from public.fit_checks f
          where f.status = 'live'
            and f.audience in ('public', 'friends')
+           and (f.expires_at is null or f.expires_at > now())
            and f.created_at >= now() - make_interval(days => greatest(1, least(coalesce(p_window_days, 14), 60)))
     ),
     labels as (

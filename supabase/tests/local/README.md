@@ -47,3 +47,21 @@ On a fresh disposable database with the snapshot loaded, apply the
 The assertions cover audience and comment visibility, vote privacy, cursor
 ties and timestamp precision, bounded group previews, and publishing after
 a cleanup claim. The checks use Storage metadata to model uploaded objects.
+
+## Search functions (trending_tags, search_fit_checks, search_tags, search_people)
+
+Same disposable PostgreSQL 17 cluster and snapshot as above (`MAINTAIN` grants need 17):
+
+```sh
+psql "$DB_URL" -v ON_ERROR_STOP=1 \
+  -f supabase/tests/local/00_snapshot_bootstrap.sql \
+  -f supabase/baseline/remote_schema_2026-11-03.sql \
+  -f supabase/migrations/20261107000100_engagement_columns.sql \
+  -f supabase/migrations/20261108000100_fit_check_audience.sql \
+  -f supabase/migrations/20261206000100_trending_tags.sql \
+  -f supabase/migrations/20261206000200_search_functions.sql \
+  -f supabase/tests/local/90_search.sql
+```
+
+Expect `ALL PASS`. It checks visibility (friends-only, blocks, ended, private),
+LIKE escaping, tag matching, sort order, people search limits and both rollbacks.

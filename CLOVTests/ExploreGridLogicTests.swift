@@ -95,3 +95,53 @@ struct ExplorePagerTests {
         #expect(!pager.isExhausted)
     }
 }
+
+struct SearchTopResultsTests {
+    private func person(_ nickname: String, code: String? = nil) -> AuthorInfoWithId {
+        AuthorInfoWithId(id: UUID(), nickname: nickname, accountCode: code ?? "CLOV-\(nickname.uppercased())", avatarUrl: nil)
+    }
+
+    private func tag(_ name: String, _ count: Int = 1) -> TagCount { TagCount(tag: name, lookCount: count) }
+
+    @Test func exactMatchesComeFirst() {
+        let maya = person("maya"), mayan = person("mayan")
+        let items = SearchTopResults.mix(term: "Maya", people: [mayan, maya], tags: [tag("maya"), tag("mayatown")])
+        #expect(Array(items.prefix(2)) == [.person(maya), .tag(tag("maya"))])
+    }
+
+    @Test func restAlternatesPeopleAndTags() {
+        let a = person("aa"), b = person("ab"), c = person("ac")
+        let items = SearchTopResults.mix(term: "a", people: [a, b, c], tags: [tag("work"), tag("party")])
+        #expect(items == [.person(a), .tag(tag("work")), .person(b), .tag(tag("party")), .person(c)])
+    }
+
+    @Test func accountCodeCountsAsExact() {
+        let mari = person("mari", code: "CLOV-FRND0001")
+        let items = SearchTopResults.mix(term: "clov-frnd0001", people: [person("other"), mari], tags: [])
+        #expect(items.first == .person(mari))
+    }
+
+    @Test func cappedAtTheLimit() {
+        let people = (0..<10).map { person("p\($0)") }
+        let tags = (0..<10).map { tag("t\($0)") }
+        #expect(SearchTopResults.mix(term: "x", people: people, tags: tags).count == SearchTopResults.limit)
+    }
+
+    @Test func emptyInputsGiveNothing() {
+        #expect(SearchTopResults.mix(term: "x", people: [], tags: []).isEmpty)
+    }
+}
+
+struct TagCountTextTests {
+    @Test func knownTagsUseTheirDisplaySpellingWithACount() {
+        #expect(TagCountText.label(for: TagCount(tag: "smart casual", lookCount: 128)) == "Smart casual · 128 looks")
+    }
+
+    @Test func oneLookIsSingular() {
+        #expect(TagCountText.label(for: TagCount(tag: "work", lookCount: 1)) == "Work · 1 look")
+    }
+
+    @Test func unknownCountShowsJustTheName() {
+        #expect(TagCountText.label(for: TagCount(tag: "y2k", lookCount: 0)) == "y2k")
+    }
+}

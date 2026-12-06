@@ -29,6 +29,7 @@ struct SearchExploreView: View {
     @State private var trending: [TagCount] = []
     @State private var hasLoadedTrending = false
     @State private var openedPerson: RecentPerson?
+    @State private var resultsTab: SearchResultsTab = .top
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isSearchFocused: Bool
     @Environment(\.isTabActive) private var isTabActive
@@ -90,7 +91,22 @@ struct SearchExploreView: View {
         .navigationDestination(item: $openedPerson) { person in FriendProfileView(person: person.asAuthor) }
     }
 
+    @ViewBuilder
     private var scrollContent: some View {
+        if searchTerm.isEmpty {
+            looksContent
+        } else {
+            SearchResultsView(term: searchTerm, userId: appState.userId, tab: $resultsTab,
+                              onSelectPerson: { openPerson(RecentPerson($0)) },
+                              onSelectTag: selectTag) {
+                looksContent
+            }
+            .padding(.bottom, Self.pagePadding)
+        }
+    }
+
+    /// The photo grid: Explore with no search, or the looks matching it.
+    private var looksContent: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             AsyncStateView(isLoading: isLoading, error: error,
                            isEmpty: isEmptyResult && searchTerm.isEmpty,
@@ -105,12 +121,22 @@ struct SearchExploreView: View {
                         .padding(.horizontal, Self.pagePadding)
                 }
                 ExploreMosaicGrid(items: results, isComplete: !canLoadMore,
-                                  onOpen: { openedRoute = FitCheckRoute(id: $0.id, photoIndex: nil) },
+                                  onOpen: openLook,
                                   onTileAppear: prefetchIfNeeded)
             }
             loadMoreFooter.padding(.horizontal, Self.pagePadding)
         }
-        .padding(.bottom, Self.pagePadding)
+        .padding(.bottom, searchTerm.isEmpty ? Self.pagePadding : 0)
+    }
+
+    private func openLook(_ item: FeedItemDTO) {
+        if !searchTerm.isEmpty { record(query) }
+        openedRoute = FitCheckRoute(id: item.id, photoIndex: nil)
+    }
+
+    private func selectTag(_ tag: String) {
+        resultsTab = .looks
+        applySearch(SearchVocabulary.displayName(for: tag))
     }
 
     @ViewBuilder
@@ -185,7 +211,7 @@ struct SearchExploreView: View {
             trending: trending,
             onSelectTerm: applySearch,
             onSelectPerson: openPerson,
-            onSelectTag: { applySearch(SearchVocabulary.displayName(for: $0)) },
+            onSelectTag: selectTag,
             onRemove: { update(recents.removing($0)) },
             onClearAll: { update(recents.cleared()) }
         )
@@ -297,9 +323,13 @@ struct SearchExploreView: View {
         case .popular:
             return try await API.fetchPopularFeed(offset: pager.offset, limit: ExplorePager.pageSize,
                                                   windowDays: Self.popularWindowDays)
-        case .recent:
-            return try await API.fetchFeedPage(offset: pager.offset, limit: ExplorePager.pageSize, search: term,
+        case .recent where term.isEmpty:
+            return try await API.fetchFeedPage(offset: pager.offset, limit: ExplorePager.pageSize, search: "",
                                                occasion: nil, followingIDs: nil, friendIDs: friendIDs)
+        case .recent:
+            // A search reads one ranked source, most popular matches first.
+            return try await API.searchLooks(query: term, tag: nil, sort: .popular, offset: pager.offset,
+                                             limit: ExplorePager.pageSize, friendIDs: friendIDs)
         }
     }
 

@@ -118,6 +118,51 @@ final class EngagementUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "Brunch", "the chip should replace the search")
     }
 
+    /// Typing shows Top / People / Tags / Looks. A person opens their profile and is
+    /// remembered under Recent.
+    func testTypingShowsResultTabsAndRemembersPeople() throws {
+        let app = launch()
+        app.openExplore()
+        let field = app.textFields["search.query"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        if app.buttons["search.clearRecents"].exists { app.buttons["search.clearRecents"].tap() }
+        field.typeText("maya")
+        for tab in ["top", "people", "tags", "looks"] {
+            XCTAssertTrue(app.buttons["search.tab.\(tab)"].waitForExistence(timeout: 5), "\(tab) tab missing")
+        }
+        app.buttons["search.tab.people"].tap()
+        let maya = app.buttons["search.person_MAYA0002"]
+        XCTAssertTrue(maya.waitForExistence(timeout: 10), "People search did not find maya.chen")
+        attach(app, "search-people")
+        maya.tap()
+
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "Profile did not open")
+        back.tap()
+        app.buttons["Clear search"].tap()
+        XCTAssertTrue(app.buttons["recent_MAYA0002"].waitForExistence(timeout: 5), "Person not remembered in Recent")
+    }
+
+    /// The Tags tab shows look counts; tapping a tag shows its looks.
+    func testTagsTabShowsCountsAndOpensLooks() throws {
+        let app = launch()
+        app.openExplore()
+        let field = app.textFields["search.query"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("wor")
+        app.buttons["search.tab.tags"].tap()
+        let work = app.buttons["search.tag_work"]
+        XCTAssertTrue(work.waitForExistence(timeout: 10), "Tags tab did not list Work")
+        XCTAssertTrue(work.label.hasPrefix("Work · "), "tag row should show its look count, got \(work.label)")
+        attach(app, "search-tags")
+        work.tap()
+        XCTAssertEqual(field.value as? String, "Work")
+        XCTAssertTrue(app.buttons["search.tab.looks"].isSelected, "tapping a tag should show Looks")
+        XCTAssertTrue(app.descendants(matching: .any)["explore-tile"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     func testExploreTilesHaveMatchingDimensions() throws {
         let app = launch()
         app.openExplore()
