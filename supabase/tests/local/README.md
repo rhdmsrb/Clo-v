@@ -47,3 +47,29 @@ On a fresh disposable database with the snapshot loaded, apply the
 The assertions cover audience and comment visibility, vote privacy, cursor
 ties and timestamp precision, bounded group previews, and publishing after
 a cleanup claim. The checks use Storage metadata to model uploaded objects.
+
+## Security attack suite (live snapshot)
+
+`90_security_attacks.sql` probes the schema as signed-out and signed-in users
+(attacker, victim, bystander) with forged JWT subjects, the way PostgREST runs
+queries: audience and draft visibility, vote privacy and integrity, profile,
+wardrobe, notification and group isolation, blocks, invite-code rate limiting,
+and the 2026-12-06 fixes (device-token takeover, friend-request rate limits,
+anon write grants). It seeds rows, so use a disposable PostgreSQL 17 cluster.
+
+`supabase/baseline/remote_schema_2026-12-06.sql` is a schema-only dump of the
+live project (no data) taken that day; it includes the remote-only migration
+`20261119000100`.
+
+```sh
+psql "$DB_URL" -v ON_ERROR_STOP=1 \
+  -f supabase/tests/local/00_snapshot_bootstrap.sql \
+  -f supabase/tests/local/05_storage_stub.sql
+psql "$DB_URL" -f supabase/baseline/remote_schema_2026-12-06.sql   # pg_cron, vault and realtime errors are expected
+for m in 20261206000100_device_token_no_takeover 20261206000200_friend_request_rate_limit 20261206000300_revoke_anon_table_writes; do
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/$m.sql; done
+psql "$DB_URL" -f supabase/tests/local/90_security_attacks.sql
+```
+
+The last line should read `62 passed, 0 failed`. Without the three migrations,
+7 checks fail (the issues they fix).
