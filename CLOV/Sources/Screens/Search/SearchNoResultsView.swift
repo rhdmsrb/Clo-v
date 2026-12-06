@@ -5,30 +5,24 @@ enum SearchNoResults {
     static let maxAlternatives = 5
 
     static func headline(term: String) -> String {
-        term.isEmpty ? "No looks match these filters" : "No looks for “\(term)”"
+        "No looks for “\(term)”"
     }
 
-    static let message = "Your circle hasn’t posted one yet. Browse something close instead."
+    static let message = "Try another word, or browse something close."
 
     /// Search ideas other than the one that just came back empty, in their original order.
     static func alternatives(for term: String, from ideas: [String]) -> [String] {
         let current = term.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return Array(ideas.filter { $0.lowercased() != current }.prefix(maxAlternatives))
     }
-
-    static func clearFiltersTitle(activeCount: Int) -> String {
-        activeCount > 1 ? "Clear \(activeCount) filters" : "Clear filter"
-    }
 }
 
-/// Shown when a search or filter on Explore finds nothing: a serif headline naming the
-/// search, then "Try instead" chips that run a new search, and a link to clear filters.
+/// Shown when a search on Explore finds nothing: a serif headline naming the
+/// search, then "Try instead" chips that run a new search.
 struct SearchNoResultsView: View {
     let term: String
-    let activeFilterCount: Int
     let ideas: [String]
     let onSearch: (String) -> Void
-    let onClearFilters: () -> Void
 
     private static let sectionGap: CGFloat = 22
     private static let chipTracking: CGFloat = 1.1
@@ -45,7 +39,6 @@ struct SearchNoResultsView: View {
                 .font(Theme.font(.subheadline))
                 .foregroundStyle(Theme.mutedForeground)
             alternatives
-            if activeFilterCount > 0 { clearFiltersButton }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, Spacing.l)
@@ -76,25 +69,11 @@ struct SearchNoResultsView: View {
             }
         }
     }
-
-    private var clearFiltersButton: some View {
-        Button(action: onClearFilters) {
-            Text("\(SearchNoResults.clearFiltersTitle(activeCount: activeFilterCount)) ›")
-                .font(Theme.label)
-                .foregroundStyle(Theme.accentDeep)
-                .frame(minHeight: Theme.minTapSize)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.top, Spacing.xs)
-        .accessibilityLabel(SearchNoResults.clearFiltersTitle(activeCount: activeFilterCount))
-        .accessibilityIdentifier("search.noResults.clearFilters")
-    }
 }
 
 #Preview("Search no results") {
-    SearchNoResultsView(term: "wedding guest", activeFilterCount: 2,
+    SearchNoResultsView(term: "wedding guest",
                         ideas: ["Wedding guest", "Date night", "Brunch", "Interview", "Travel fit", "Streetwear"],
-                        onSearch: { _ in }, onClearFilters: {})
+                        onSearch: { _ in })
         .padding(20)
 }

@@ -1,16 +1,13 @@
 import SwiftUI
 
-/// Explore: search fit-checks, refine with Filters, browse a two-column grid.
+/// Explore: a search bar over an edge-to-edge photo mosaic. With no search the grid
+/// shows popular posts, then the newest; a search shows the newest matches.
 /// Tapping a tile opens the vote screen.
 struct SearchExploreView: View {
     @EnvironmentObject private var appState: AppState
     @State private var query = ""
-    @State private var filter = ExploreFilter()
     @State private var results: [FeedItemDTO] = []
-    /// `results` with the filter applied; recomputed only when either changes.
-    @State private var displayed: [FeedItemDTO] = []
-    @State private var nextOffset = 0
-    @State private var canLoadMore = false
+    @State private var pager = ExplorePager()
     @State private var isLoadingMore = false
     @State private var loadMoreError: String?
     /// Bumped on every fresh load so stale page responses are discarded.
@@ -18,7 +15,6 @@ struct SearchExploreView: View {
     @State private var isLoading = true
     @State private var hasLoaded = false
     @State private var error: String?
-    @State private var showFilters = false
     @State private var followingIDs: Set<UUID> = []
     @State private var friendIDs: Set<UUID> = []
     /// Friend/following IDs are fetched once per view lifetime (and on pull-to-refresh).
@@ -29,77 +25,39 @@ struct SearchExploreView: View {
     @FocusState private var isSearchFocused: Bool
     @Environment(\.isTabActive) private var isTabActive
 
-    private static let pagePadding: CGFloat = 20
-    private static let gridColumns = 3
-    private static let gridSpacing: CGFloat = 12
-    private static let pageSize = 30
+    private static let pagePadding: CGFloat = 16
     private static let recentStore = RecentSearchStore()
     /// Shown until the user has searches of their own.
     private static let suggestions = ["Wedding guest", "Interview", "Date night", "Brunch", "Travel fit", "Streetwear"]
     private static let prefetchTileCount = 6
     private static let searchDebounce: Duration = .milliseconds(300)
+    /// `popular_fit_checks` accepts 1 to 30 days; Explore looks back the furthest.
+    private static let popularWindowDays = 30
     private var searchTerm: String { SearchTerm.sanitized(query) }
-    private var requestKey: String { "\(searchTerm)|\(filter.occasion ?? "")" }
-    /// The search or a filter is narrowing the results.
-    private var isNarrowed: Bool { !searchTerm.isEmpty || !filter.isDefault }
-    private var isEmptyResult: Bool { displayed.isEmpty && !canLoadMore }
+    private var canLoadMore: Bool { !pager.isExhausted }
+    private var isEmptyResult: Bool { results.isEmpty && !canLoadMore }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Spacing.m) {
-                Text("Explore")
-                    .font(Theme.font(.title2, weight: .bold)).foregroundStyle(Theme.ink)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .accessibilityAddTraits(.isHeader)
-                HStack(spacing: 10) {
-                    searchField
-                    filtersButton
-                }
+        VStack(spacing: 0) {
+            // Pinned above the grid so the field keeps focus while results reload.
+            VStack(alignment: .leading, spacing: Spacing.m) {
+                searchField
                 searchSuggestions
-                ExploreQuickFilters(filter: filter, onChange: applyFilter)
-                    .padding(.horizontal, -Self.pagePadding)
-                Divider()
-                // A narrowed search that finds nothing gets its own empty state (below);
-                // this one is only for an Explore with nothing posted at all.
-                AsyncStateView(isLoading: isLoading, error: error,
-                               isEmpty: isEmptyResult && !isNarrowed,
-                               emptyText: "No looks to explore yet. Check back when your circle starts posting.",
-                               topPadding: 28, hasLoaded: hasLoaded, retry: { await load() }) {
-                    if let relationshipsNotice { relationshipsBanner(relationshipsNotice) }
-                    if isEmptyResult {
-                        SearchNoResultsView(term: searchTerm, activeFilterCount: filter.activeCount,
-                                            ideas: Self.suggestions, onSearch: applySearch,
-                                            onClearFilters: { applyFilter(ExploreFilter()) })
-                    }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gridSpacing), count: Self.gridColumns),
-                              spacing: Spacing.l) {
-                        ForEach(displayed) { item in
-                            Button { openedRoute = FitCheckRoute(id: item.id, photoIndex: nil) } label: {
-                                VStack(alignment: .leading, spacing: Spacing.xs + 2) {
-                                    tile(item)
-                                        .aspectRatio(3 / 4, contentMode: .fit)
-                                        .clipShape(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
-                                    tileFooter(item)
-                                }
-                            }
-                            .buttonStyle(InstantPressStyle())
-                            .onAppear { prefetchIfNeeded(after: item) }
-                        }
-                    }
-                }
-                loadMoreFooter
             }
-            .padding(Self.pagePadding)
+            .padding(.horizontal, Self.pagePadding)
+            .padding(.vertical, Spacing.s)
+            ScrollView { scrollContent }
+                .scrollDismissesKeyboard(.interactively)
+                .refreshable { await load(refreshRelationships: true) }
         }
         .clearsTabBar()
-        .scrollDismissesKeyboard(.interactively)
         .background(Theme.card)
         .statusBarBackdrop(Theme.card)
         .navigationBarHidden(true)
         .onChange(of: isTabActive) { _, active in
             if !active { isSearchFocused = false }
         }
-        .task(id: requestKey) {
+        .task(id: searchTerm) {
             if hasLoaded {
                 try? await Task.sleep(for: Self.searchDebounce)
                 guard !Task.isCancelled else { return }
@@ -107,12 +65,31 @@ struct SearchExploreView: View {
             await load()
         }
         .task { recents = Self.recentStore.load(for: appState.userId) }
-        .refreshable { await load(refreshRelationships: true) }
-        .sheet(isPresented: $showFilters) {
-            ExploreFiltersSheet(initial: filter, availableTags: ExploreFilter.availableTags(in: results)) { applyFilter($0) }
-        }
         .navigationDestination(for: FitCheckRoute.self) { route in routeDestination(route) }
         .navigationDestination(item: $openedRoute) { route in routeDestination(route) }
+    }
+
+    private var scrollContent: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            AsyncStateView(isLoading: isLoading, error: error,
+                           isEmpty: isEmptyResult && searchTerm.isEmpty,
+                           emptyText: "No looks to explore yet. Check back soon.",
+                           topPadding: 28, hasLoaded: hasLoaded, retry: { await load() },
+                           skeleton: .mosaic) {
+                if let relationshipsNotice {
+                    relationshipsBanner(relationshipsNotice).padding(.horizontal, Self.pagePadding)
+                }
+                if isEmptyResult {
+                    SearchNoResultsView(term: searchTerm, ideas: Self.suggestions, onSearch: applySearch)
+                        .padding(.horizontal, Self.pagePadding)
+                }
+                ExploreMosaicGrid(items: results, isComplete: !canLoadMore,
+                                  onOpen: { openedRoute = FitCheckRoute(id: $0.id, photoIndex: nil) },
+                                  onTileAppear: prefetchIfNeeded)
+            }
+            loadMoreFooter.padding(.horizontal, Self.pagePadding)
+        }
+        .padding(.bottom, Self.pagePadding)
     }
 
     @ViewBuilder
@@ -147,12 +124,13 @@ struct SearchExploreView: View {
         HStack(spacing: 11) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.mutedForeground)
                 .accessibilityHidden(true)
-            TextField("Search fit-checks", text: $query)
+            TextField("Search", text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .focused($isSearchFocused)
                 .onSubmit { record(query) }
+                .accessibilityLabel("Search fit-checks")
                 .accessibilityIdentifier("search.query")
             if !query.isEmpty {
                 Button { query = ""; isSearchFocused = true } label: {
@@ -231,36 +209,6 @@ struct SearchExploreView: View {
         Self.recentStore.save(updated, for: appState.userId)
     }
 
-    private var filtersButton: some View {
-        Button { showFilters = true } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "line.3.horizontal.decrease")
-                    .accessibilityHidden(true)
-                Text("Filters").lineLimit(1)
-                if !filter.isDefault {
-                    Text("\(filter.activeCount)")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(Theme.background)
-                        .frame(minWidth: 20, minHeight: 20)
-                        .background(Theme.accentDeep, in: Circle())
-                        .accessibilityHidden(true)
-                }
-            }
-            .font(Theme.body)
-            .foregroundStyle(filter.isDefault ? Theme.ink : Theme.accentDeep)
-            .padding(.horizontal, 16)
-            .frame(minHeight: Theme.minTapSize)
-            .background(Theme.card, in: Capsule())
-            .overlay(Capsule().stroke(filter.isDefault ? Theme.controlBorder : Theme.accentDeep, lineWidth: 1))
-            .contentShape(Capsule())
-        }
-        .fixedSize(horizontal: true, vertical: false)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityLabel("Filters")
-        .accessibilityValue(filter.isDefault ? "None applied" : "\(filter.activeCount) applied")
-        .accessibilityIdentifier("explore.filters")
-    }
-
     private func relationshipsBanner(_ text: String) -> some View {
         HStack(spacing: 10) {
             Text(text).font(Theme.body).foregroundStyle(Theme.mutedForeground)
@@ -287,73 +235,13 @@ struct SearchExploreView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .accessibilityLabel("Loading more looks")
-                .task(id: nextOffset) { await loadMore() }
+                .task(id: pager) { await loadMore() }
         }
-    }
-
-    private func tile(_ item: FeedItemDTO) -> some View {
-        let url = PostCardContent.photoURLs(item.fitCheckPhotos).first
-        return Color.clear
-            .overlay {
-                if let url {
-                    CachedImage(url: url, size: .thumbnail) { phase in
-                        switch phase {
-                        case .success(let image): image.resizable().aspectRatio(contentMode: .fill)
-                        case .loading: Theme.muted.overlay(ProgressView())
-                        case .failure: Theme.muted.overlay(Image(systemName: "photo").foregroundStyle(Theme.mutedForeground))
-                        }
-                    }
-                } else {
-                    Theme.muted
-                }
-            }
-            .clipped()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(PostCardContent.title(votePrompt: item.votePrompt, occasion: item.occasion))
-            .accessibilityValue(tileAccessibilityValue(item))
-            .accessibilityHint("Opens the Fit-Check to vote")
-            .accessibilityIdentifier("explore-tile")
-    }
-
-    /// Author under the tile, like a label under a product shot, with the like count
-    /// when there is one. Sized and inked to stay readable under the photo.
-    private func tileFooter(_ item: FeedItemDTO) -> some View {
-        HStack(spacing: Spacing.xs) {
-            Text(item.profiles?.nickname ?? "someone")
-                .font(Theme.font(.subheadline, weight: .semibold))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            if let likes = PostCardContent.displayLikeCount(item.likeCount) {
-                Label("\(likes)", systemImage: "heart")
-                    .labelStyle(CompactLabelStyle())
-                    .font(Theme.font(.footnote, weight: .medium))
-                    .foregroundStyle(Theme.ink.opacity(0.75))
-                    .lineLimit(1)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func tileAccessibilityValue(_ item: FeedItemDTO) -> String {
-        let author = "by \(item.profiles?.nickname ?? "someone")"
-        guard let likes = PostCardContent.displayLikeCount(item.likeCount) else { return author }
-        return "\(author), \(likes) \(likes == 1 ? "like" : "likes")"
-    }
-
-    private func applyFilter(_ newFilter: ExploreFilter) {
-        filter = newFilter
-        displayed = newFilter.apply(to: results)
-    }
-
-    private func setResults(_ items: [FeedItemDTO]) {
-        results = items
-        displayed = filter.apply(to: items)
     }
 
     private func prefetchIfNeeded(after item: FeedItemDTO) {
         guard canLoadMore, !isLoadingMore, loadMoreError == nil,
-              displayed.suffix(Self.prefetchTileCount).contains(where: { $0.id == item.id }) else { return }
+              results.suffix(Self.prefetchTileCount).contains(where: { $0.id == item.id }) else { return }
         Task { await loadMore() }
     }
 
@@ -375,6 +263,27 @@ struct SearchExploreView: View {
         }
     }
 
+    /// One page from the pager's current source.
+    private func fetchPage(_ pager: ExplorePager, term: String) async throws -> API.FeedPageResult {
+        switch pager.source {
+        case .popular:
+            return try await API.fetchPopularFeed(offset: pager.offset, limit: ExplorePager.pageSize,
+                                                  windowDays: Self.popularWindowDays)
+        case .recent:
+            return try await API.fetchFeedPage(offset: pager.offset, limit: ExplorePager.pageSize, search: term,
+                                               occasion: nil, followingIDs: nil, friendIDs: friendIDs)
+        }
+    }
+
+    /// Applies a page: appends posts not shown yet and moves the pager on.
+    private func apply(_ page: API.FeedPageResult, from current: ExplorePager, replacing: Bool) {
+        let (next, freshIDs) = current.receiving(fetchedCount: page.fetchedCount, ids: page.items.map(\.id))
+        let fresh = Set(freshIDs)
+        let newItems = page.items.filter { fresh.contains($0.id) }
+        results = replacing ? newItems : results + newItems
+        pager = next
+    }
+
     @MainActor
     private func load(refreshRelationships: Bool = false) async {
         isLoading = true
@@ -385,21 +294,19 @@ struct SearchExploreView: View {
         defer { if token == generation { isLoading = false } }
         await ensureRelationships(force: refreshRelationships)
         guard !Task.isCancelled else { return }
+        let term = searchTerm
+        let start = ExplorePager(startingAt: term.isEmpty ? .popular : .recent)
         do {
-            let page = try await API.fetchFeedPage(
-                offset: 0, limit: Self.pageSize, search: searchTerm,
-                occasion: filter.occasion, followingIDs: nil, friendIDs: friendIDs
-            )
+            let page = try await fetchPage(start, term: term)
             guard token == generation, !Task.isCancelled else { return }
-            setResults(page.items)
-            nextOffset = page.fetchedCount
-            canLoadMore = page.fetchedCount >= Self.pageSize
+            apply(page, from: start, replacing: true)
             hasLoaded = true
         } catch is CancellationError {
             return
         } catch {
             guard token == generation, !Task.isCancelled else { return }
-            self.error = "Couldn’t load search results. Please try again."
+            Log.app.error("Explore load failed: \(error.localizedDescription)")
+            self.error = "Couldn’t load looks. Please try again."
         }
     }
 
@@ -409,17 +316,12 @@ struct SearchExploreView: View {
         isLoadingMore = true
         loadMoreError = nil
         let token = generation
+        let current = pager
         defer { isLoadingMore = false }
         do {
-            let page = try await API.fetchFeedPage(
-                offset: nextOffset, limit: Self.pageSize, search: searchTerm,
-                occasion: filter.occasion, followingIDs: nil, friendIDs: friendIDs
-            )
-            guard token == generation else { return }
-            let known = Set(results.map(\.id))
-            setResults(results + page.items.filter { !known.contains($0.id) })
-            nextOffset += page.fetchedCount
-            canLoadMore = page.fetchedCount >= Self.pageSize
+            let page = try await fetchPage(current, term: searchTerm)
+            guard token == generation, current == pager else { return }
+            apply(page, from: current, replacing: false)
         } catch is CancellationError {
             return
         } catch {

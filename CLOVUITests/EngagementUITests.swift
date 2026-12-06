@@ -78,28 +78,16 @@ final class EngagementUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Everyday"].exists)
     }
 
-    func testExploreShowsEmptyStateWhenTagExcludesSearchResults() throws {
+    /// Explore opens on just a search bar and the photo grid: no title, chips, color dots or Filters.
+    func testExploreDefaultStateIsSearchBarAndGrid() throws {
         let app = launch()
         app.openExplore()
-        XCTAssertTrue(app.buttons["explore.filters"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["search.query"].waitForExistence(timeout: 10), "Search field missing.")
         XCTAssertTrue(app.descendants(matching: .any)["explore-tile"].firstMatch.waitForExistence(timeout: 10))
-        app.buttons["explore.filters"].tap()
-        let tag = app.buttons["#minimal"]
-        XCTAssertTrue(tag.waitForExistence(timeout: 10))
-        tag.tap()
-        app.buttons["explore.filters.apply"].tap()
-        let field = app.textFields["search.query"]
-        field.tap()
-        field.typeText("blazer")
-        let headline = app.staticTexts["search.noResults.headline"]
-        XCTAssertTrue(headline.waitForExistence(timeout: 10), "no empty state for a search with no results")
-        XCTAssertTrue(headline.label.contains("blazer"), "the empty state should name the search")
-        XCTAssertTrue(app.buttons["search.noResults.suggestion_Brunch"].exists, "no Try instead suggestions")
-        XCTAssertTrue(app.buttons["search.noResults.clearFilters"].exists, "no Clear filters link with a tag on")
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "explore-no-results"
-        shot.lifetime = .keepAlways
-        add(shot)
+        XCTAssertFalse(app.buttons["explore.filters"].exists, "Filters button should be gone")
+        XCTAssertFalse(app.buttons["explore.chip.popular"].exists, "occasion chips should be gone")
+        XCTAssertFalse(app.staticTexts["Explore"].exists, "Explore title should be gone")
+        attach(app, "explore-default")
     }
 
     /// A Try instead chip runs that search, replacing the one that came back empty.
@@ -110,9 +98,12 @@ final class EngagementUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("zzzz-nothing")
+        let headline = app.staticTexts["search.noResults.headline"]
+        XCTAssertTrue(headline.waitForExistence(timeout: 10), "no empty state for a search with no results")
+        XCTAssertTrue(headline.label.contains("zzzz-nothing"), "the empty state should name the search")
         let suggestion = app.buttons["search.noResults.suggestion_Brunch"]
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 10), "no Try instead suggestions")
-        XCTAssertFalse(app.buttons["search.noResults.clearFilters"].exists, "Clear filters shows with no filter on")
+        XCTAssertTrue(suggestion.exists, "no Try instead suggestions")
+        attach(app, "explore-no-results")
         suggestion.tap()
         XCTAssertEqual(field.value as? String, "Brunch", "the chip should replace the search")
     }
