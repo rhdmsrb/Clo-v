@@ -85,6 +85,14 @@ select pg_temp.expect('blocked user cannot like', pg_temp.try(:b, format('insert
 select pg_temp.expect('non-member cannot like group post', pg_temp.try(:s, format('insert into public.fit_check_likes values (%L, %L)', :grp, :s)), 0);
 select pg_temp.expect('member can like group post', pg_temp.try(:m, format('insert into public.fit_check_likes values (%L, %L)', :grp, :m)), 1);
 select pg_temp.expect('duplicate like rejected', pg_temp.try(:v, format('insert into public.fit_check_likes values (%L, %L)', :live, :v)), 0);
+-- A second account's like stacks on the first, and both accounts read the same total.
+select pg_temp.expect('second account can like', pg_temp.try(:s, format('insert into public.fit_check_likes values (%L, %L)', :live, :s)), 1);
+select pg_temp.expect('like count stacks to 2', (select like_count from public.fit_checks where id = :live::uuid), 2);
+select pg_temp.expect('first liker reads 2', pg_temp.n(:v, format('select like_count from public.fit_checks where id = %L', :live)), 2);
+select pg_temp.expect('second liker reads 2', pg_temp.n(:s, format('select like_count from public.fit_checks where id = %L', :live)), 2);
+select pg_temp.expect('each liker sees both like rows', pg_temp.n(:v, format('select count(*) from public.fit_check_likes where fit_check_id = %L', :live)), 2);
+select pg_temp.expect('second account unlikes', pg_temp.n(:s, format('with d as (delete from public.fit_check_likes where user_id = %L and fit_check_id = %L returning 1) select count(*) from d', :s, :live)), 1);
+select pg_temp.expect('like count back to 1', (select like_count from public.fit_checks where id = :live::uuid), 1);
 select pg_temp.expect('stranger sees the like', pg_temp.n(:s, format('select count(*) from public.fit_check_likes where fit_check_id = %L', :live)), 1);
 select pg_temp.expect('blocked user does not see likes', pg_temp.n(:b, format('select count(*) from public.fit_check_likes where fit_check_id = %L', :live)), 0);
 select pg_temp.expect('cannot unlike for someone else', pg_temp.n(:s, format('with d as (delete from public.fit_check_likes where user_id = %L returning 1) select count(*) from d', :v)), 0);

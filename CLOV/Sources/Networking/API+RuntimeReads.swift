@@ -6,7 +6,7 @@ import Supabase
 actor RuntimeReadAvailability {
     static let shared = RuntimeReadAvailability()
 
-    enum Endpoint { case homeFeed, groupPreviews, draftCleanup }
+    enum Endpoint { case homeFeed, groupPreviews, draftCleanup, voteTallies }
 
     private let clock = ContinuousClock()
     private var retryAt: [Endpoint: ContinuousClock.Instant] = [:]

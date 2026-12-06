@@ -13,7 +13,7 @@
 --
 -- Search terms are LIKE-escaped here, so callers pass plain text.
 --
--- Additive. Rollback: supabase/rollback/20261206000600_search_functions.sql
+-- Additive. Rollback: supabase/rollback/20261206100200_search_functions.sql
 
 -- Escapes LIKE wildcards so user text matches literally. Internal helper, kept in
 -- the private schema so the Data API doesn't list it as an RPC.

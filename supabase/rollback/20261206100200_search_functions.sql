@@ -1,4 +1,4 @@
--- Rollback for supabase/migrations/20261206000600_search_functions.sql
+-- Rollback for supabase/migrations/20261206100200_search_functions.sql
 drop function if exists public.search_people(text, integer);
 drop function if exists public.search_tags(text, integer);
 drop function if exists public.search_fit_checks(text, text, text, integer, integer);

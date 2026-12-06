@@ -15,9 +15,9 @@ final class PhotoCommentsTests: XCTestCase {
         XCTAssertEqual(shown, ["a1", "general"])
     }
 
-    func testPhotoOwnCommentsComeBeforeGeneralOnesAndKeepOrder() {
+    func testPhotoAndGeneralCommentsKeepTheirTimeOrder() {
         let all = [comment("general", photo: nil), comment("a1", photo: photoA), comment("a2", photo: photoA)]
-        XCTAssertEqual(PhotoComments.visible(all, photoId: photoA).map(\.body), ["a1", "a2", "general"])
+        XCTAssertEqual(PhotoComments.visible(all, photoId: photoA).map(\.body), ["general", "a1", "a2"])
     }
 
     func testUnknownPhotoShowsOnlyGeneralComments() {

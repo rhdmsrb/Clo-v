@@ -1,4 +1,4 @@
--- Covers 20261206000500_trending_tags.sql and 20261206000600_search_functions.sql.
+-- Covers 20261206100100_trending_tags.sql and 20261206100200_search_functions.sql.
 -- Run on the 2026-12-06 live snapshot in a disposable cluster (see README.md).
 -- Expect the last line to read ALL PASS.
 \set ON_ERROR_STOP on
@@ -85,8 +85,8 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
-\ir ../../rollback/20261206000600_search_functions.sql
-\ir ../../rollback/20261206000500_trending_tags.sql
+\ir ../../rollback/20261206100200_search_functions.sql
+\ir ../../rollback/20261206100100_trending_tags.sql
 do $$
 begin
   if to_regprocedure('public.search_fit_checks(text,text,text,integer,integer)') is not null

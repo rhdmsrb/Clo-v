@@ -28,13 +28,13 @@ final class DesignReviewUITests: XCTestCase {
         let post = app.descendants(matching: .any)["feed-post-card"].firstMatch
         XCTAssertTrue(post.waitForExistence(timeout: 10))
         XCTAssertLessThan(logo.frame.maxY, post.frame.minY)
-        // The prompt is set over the bottom of the photo, editorial style.
+        // The prompt sits under the author's name, above the photo, so nothing covers the outfit.
         let prompt = post.staticTexts["fitcard-title"]
         let photos = post.descendants(matching: .any)["feed-photo-carousel"].firstMatch
         XCTAssertTrue(prompt.exists)
         XCTAssertTrue(photos.exists)
-        XCTAssertTrue(photos.frame.insetBy(dx: -1, dy: -1).contains(prompt.frame), "the prompt should sit on the photo")
-        attach(app, name: "feed-prompt-on-photo")
+        XCTAssertLessThanOrEqual(prompt.frame.maxY, photos.frame.minY + 1, "the prompt should sit above the photo")
+        attach(app, name: "feed-prompt-above-photo")
     }
 
     func testProfileOpensNotificationsAndClearsUnreadBadge() {

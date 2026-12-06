@@ -83,7 +83,7 @@ suite above (bootstrap, storage stub, the 2026-12-06 snapshot and its five
 migrations), then:
 
 ```sh
-for m in 20261206000500_trending_tags 20261206000600_search_functions; do
+for m in 20261206100100_trending_tags 20261206100200_search_functions; do
   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/$m.sql; done
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/local/95_search.sql
 ```

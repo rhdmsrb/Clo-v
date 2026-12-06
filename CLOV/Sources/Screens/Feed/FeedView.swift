@@ -12,6 +12,11 @@ struct FeedView: View {
     @State private var hasLoaded = false
     @State private var error: String?
     @State private var likedIDs: Set<UUID> = []
+    @State private var bookmarkedIDs: Set<UUID> = []
+    /// Posts saved or unsaved in this session; a slower lookup must not override them.
+    @State private var bookmarkEditedIDs: Set<UUID> = []
+    /// Vote summaries worked out per page, so cards do not each send requests. Absent = `.perCard`.
+    @State private var voteSummaries: [UUID: FeedVoteSummaryState] = [:]
     @State private var openedRoute: FitCheckRoute?
     @State private var followingIDs: Set<UUID> = []
     @State private var friendIDs: Set<UUID> = []
@@ -62,13 +67,13 @@ struct FeedView: View {
                 commentRevision = appState.homeFeedRevision
                 guard let comments else { return }
                 let refs = comments.map { CommentRef(id: $0.id) }
-                if let index = items.firstIndex(where: { $0.id == item.id }) {
-                    items[index].fitCheckComments = refs
-                    items[index].visibleCommentCount = refs.count
-                }
-                if let index = visibleItems.firstIndex(where: { $0.id == item.id }) {
-                    visibleItems[index].fitCheckComments = refs
-                    visibleItems[index].visibleCommentCount = refs.count
+                updateItem(item.id) { row in
+                    var updated = row
+                    updated.fitCheckComments = refs
+                    // The fetch is capped, so at the cap trust the previous total plus this comment.
+                    updated.visibleCommentCount = refs.count < API.maxCommentsLoaded
+                        ? refs.count : max(refs.count, row.commentCount + 1)
+                    return updated
                 }
             }
         }
@@ -91,10 +96,16 @@ struct FeedView: View {
                 voterId: appState.userId,
                 isFollowing: followingIDs.contains(item.creatorId),
                 initialPhotoIndex: route.photoIndex,
+                initialIsLiked: likedIDs.contains(item.id),
                 onToggleFollow: { toggleFollow(item.creatorId, follow: $0) },
                 onEvent: { logEvent(item, event: $0) },
                 onImpression: { logImpression(for: item) },
-                onVoteChange: { photoId, total in applyVote(photoId: photoId, total: total, itemID: item.id) }
+                onVoteChange: { photoId, total in applyVote(photoId: photoId, total: total, itemID: item.id) },
+                onLikeChange: { likeChangedElsewhere($0, itemID: item.id) },
+                onBookmarkChange: { saved in
+                    bookmarkEditedIDs.insert(item.id)
+                    if saved { bookmarkedIDs.insert(item.id) } else { bookmarkedIDs.remove(item.id) }
+                }
             )
         } else {
             FitCheckDetailView(fitCheckId: route.id)
@@ -156,10 +167,13 @@ struct FeedView: View {
                         item: item,
                         viewerId: appState.userId,
                         isLiked: likedIDs.contains(item.id),
+                        isBookmarked: bookmarkedIDs.contains(item.id),
+                        voteSummary: voteSummaries[item.id] ?? .perCard,
                         isFollowing: followingIDs.contains(item.creatorId),
                         showsFollow: item.creatorId != appState.userId,
                         onToggleFollow: { follow in toggleFollow(item.creatorId, follow: follow) },
                         onLike: { like in try await setLiked(like, item: item) },
+                        onBookmark: { save in try await setBookmarked(save, item: item) },
                         onComment: { commentItem = item },
                         onOpen: { openedRoute = FitCheckRoute(id: item.id, photoIndex: $0) },
                         onVoteChange: { photoId, total in applyVote(photoId: photoId, total: total, itemID: item.id) },
@@ -169,7 +183,7 @@ struct FeedView: View {
                             Log.performance.emitEvent("First home photo displayed")
                         }
                     )
-                    .padding(.horizontal, Self.pagePadding)
+                    // Photos run edge to edge; the card pads its own text rows.
                     .scrollTransition(.animated(Theme.settle), axis: .vertical) { [reduceMotion] view, phase in
                         view
                             .opacity(reduceMotion || phase.isIdentity ? 1 : 0.6)
@@ -253,8 +267,21 @@ struct FeedView: View {
     }
 
     private func setItems(_ newItems: [FeedItemDTO]) {
-        items = newItems
+        items = preservingPendingLikeCounts(newItems)
         refreshVisibleItems()
+    }
+
+    /// A reload that lands while a like is in flight may predate the write; keep the local
+    /// total for those posts (the liked flag is kept the same way in `updateEngagement`).
+    private func preservingPendingLikeCounts(_ newItems: [FeedItemDTO]) -> [FeedItemDTO] {
+        guard !pendingLikeIDs.isEmpty else { return newItems }
+        let current = Dictionary(items.map { ($0.id, $0.likeCount) }, uniquingKeysWith: { first, _ in first })
+        return newItems.map { item in
+            guard pendingLikeIDs.contains(item.id), let local = current[item.id] else { return item }
+            var kept = item
+            kept.likeCount = local
+            return kept
+        }
     }
 
     // MARK: - Loading
@@ -299,8 +326,11 @@ struct FeedView: View {
                 updateEngagement(from: page)
                 nextCursor = page.nextCursor
                 canLoadMore = page.nextCursor != nil
+                voteSummaries = [:]
+                prepareVoteSummaries(for: page.items, requestID: requestID)
                 setItems(page.items)
                 hasLoaded = true
+                Task { await loadBookmarkedState(for: page.items, requestID: requestID) }
                 // A later fallback must refresh the legacy social graph.
                 graphRevision = nil
                 return
@@ -319,12 +349,14 @@ struct FeedView: View {
             signalScores = scores
             followingIDs = graph.following
             friendIDs = graph.friends
+            voteSummaries = [:]
             nextCursor = nil
             nextOffset = page.fetchedCount
             canLoadMore = page.fetchedCount == Self.pageSize
             setItems(page.items)
             hasLoaded = true
             Task { await loadLikedState(for: page.items, requestID: requestID) }
+            Task { await loadBookmarkedState(for: page.items, requestID: requestID) }
             if needsGraph { refreshSideData() }
         } catch is CancellationError {
             return
@@ -356,8 +388,10 @@ struct FeedView: View {
                 answered.formUnion(page.answeredPosts)
                 signalScores.merge(page.scores) { _, newer in newer }
                 updateEngagement(from: page)
+                prepareVoteSummaries(for: fresh, requestID: requestID)
                 items.append(contentsOf: fresh)
                 visibleItems.append(contentsOf: rankedItems(fresh))
+                Task { await loadBookmarkedState(for: fresh, requestID: requestID) }
                 nextCursor = page.nextCursor
                 canLoadMore = page.nextCursor != nil
                 return
@@ -375,6 +409,7 @@ struct FeedView: View {
             items.append(contentsOf: fresh)
             visibleItems.append(contentsOf: rankedItems(fresh))
             Task { await loadLikedState(for: fresh, requestID: requestID) }
+            Task { await loadBookmarkedState(for: fresh, requestID: requestID) }
             nextOffset += page.fetchedCount
             canLoadMore = page.fetchedCount == Self.pageSize
         } catch is CancellationError {
@@ -411,19 +446,25 @@ struct FeedView: View {
         likedIDs.formUnion(liked.intersection(posts))
     }
 
-    /// Throws so `LikeButton` can roll back its optimistic state.
+    /// Optimistic: the liked set and the row's like total change before the request, and
+    /// both roll back if it fails. Throws so `LikeButton` can roll back its own state too.
     private func setLiked(_ like: Bool, item: FeedItemDTO) async throws {
+        // One write per post at a time: a double tap while the heart's request is in flight
+        // must not start a second, possibly reordered, request.
+        guard !pendingLikeIDs.contains(item.id) else { throw CancellationError() }
+        let wasLiked = likedIDs.contains(item.id)
+        guard like != wasLiked else { return }
         pendingLikeIDs.insert(item.id)
         defer { pendingLikeIDs.remove(item.id) }
+        applyLike(like, wasLiked: wasLiked, itemID: item.id)
         do {
             if like {
                 try await API.likeFitCheck(id: item.id, userId: appState.userId)
-                likedIDs.insert(item.id)
             } else {
                 try await API.unlikeFitCheck(id: item.id, userId: appState.userId)
-                likedIDs.remove(item.id)
             }
         } catch {
+            applyLike(wasLiked, wasLiked: like, itemID: item.id)
             if !(error is CancellationError) {
                 Log.app.error("Like toggle failed: \(error.localizedDescription)")
                 withAnimation(Theme.animation(Theme.quick, reduceMotion: reduceMotion)) {
@@ -431,6 +472,95 @@ struct FeedView: View {
                 }
             }
             throw error
+        }
+    }
+
+    // MARK: - Vote summaries
+
+    /// For rows from the home feed RPC (which embeds the viewer's own vote): unvoted live posts
+    /// need no request, and the creator's and voted posts share one batch tally request.
+    /// Anything the batch cannot answer falls back to the card's own summary request.
+    private func prepareVoteSummaries(for page: [FeedItemDTO], requestID: UUID) {
+        var batch: [UUID: UUID?] = [:]
+        for item in page {
+            switch FeedVoteSummaries.need(for: item, viewerId: appState.userId, ownVotesKnown: true) {
+            case .known(let summary): voteSummaries[item.id] = .loaded(summary)
+            case .tally(let myVote):
+                voteSummaries[item.id] = .loading
+                batch[item.id] = myVote
+            case .perCard: voteSummaries[item.id] = .perCard
+            }
+        }
+        guard !batch.isEmpty else { return }
+        Task {
+            let tallies: [UUID: [LivePhotoTally]]?
+            do {
+                tallies = try await API.fetchVoteTallies(fitCheckIds: Array(batch.keys))
+            } catch {
+                Log.app.error("Batch vote tallies failed: \(error.localizedDescription)")
+                tallies = nil
+            }
+            // A newer load replaced the page and planned its own summaries.
+            guard loadID == requestID else { return }
+            for (id, myVote) in batch where voteSummaries[id] == .loading {
+                voteSummaries[id] = tallies.map { .loaded(FeedVoteSummaries.summary(rows: $0[id], myVote: myVote)) }
+                    ?? .perCard
+            }
+        }
+    }
+
+    // MARK: - Saves
+
+    /// Saves are best-effort like likes: if the lookup fails every post shows as not saved.
+    private func loadBookmarkedState(for loaded: [FeedItemDTO], requestID: UUID) async {
+        let ids = loaded.map(\.id)
+        guard !ids.isEmpty else { return }
+        guard let saved = await Log.attempt("Load saved posts", {
+            try await API.fetchBookmarkedFitCheckIDs(among: ids, userId: appState.userId)
+        }), !Task.isCancelled, loadID == requestID else { return }
+        let untouched = Set(ids).subtracting(bookmarkEditedIDs)
+        bookmarkedIDs.subtract(untouched)
+        bookmarkedIDs.formUnion(saved.intersection(untouched))
+    }
+
+    /// Throws so `BookmarkButton` can roll back its optimistic state.
+    private func setBookmarked(_ save: Bool, item: FeedItemDTO) async throws {
+        bookmarkEditedIDs.insert(item.id)
+        do {
+            if save {
+                try await API.bookmarkFitCheck(id: item.id, userId: appState.userId)
+                bookmarkedIDs.insert(item.id)
+            } else {
+                try await API.unbookmarkFitCheck(id: item.id, userId: appState.userId)
+                bookmarkedIDs.remove(item.id)
+            }
+        } catch {
+            if !(error is CancellationError) {
+                Log.app.error("Save toggle failed: \(error.localizedDescription)")
+                withAnimation(Theme.animation(Theme.quick, reduceMotion: reduceMotion)) {
+                    notice = friendlyMessage(for: error, fallback: "Couldn’t update your saved looks. Please try again.")
+                }
+            }
+            throw error
+        }
+    }
+
+    /// Records a like change in the liked set and in the row's like total.
+    private func applyLike(_ liked: Bool, wasLiked: Bool, itemID: UUID) {
+        if liked { likedIDs.insert(itemID) } else { likedIDs.remove(itemID) }
+        updateItem(itemID) { PostCardContent.applyingLike(liked, wasLiked: wasLiked, to: $0) }
+    }
+
+    /// A like the server already confirmed on another screen (the vote screen).
+    private func likeChangedElsewhere(_ liked: Bool, itemID: UUID) {
+        applyLike(liked, wasLiked: likedIDs.contains(itemID), itemID: itemID)
+    }
+
+    /// Replaces one post in both the loaded and the visible lists.
+    private func updateItem(_ id: UUID, _ transform: (FeedItemDTO) -> FeedItemDTO) {
+        if let index = items.firstIndex(where: { $0.id == id }) { items[index] = transform(items[index]) }
+        if let index = visibleItems.firstIndex(where: { $0.id == id }) {
+            visibleItems[index] = transform(visibleItems[index])
         }
     }
 
@@ -448,6 +578,7 @@ struct FeedView: View {
         }
         item.voteCount = total
         items[index] = item
+        voteSummaries[itemID] = .perCard
         if let index = visibleItems.firstIndex(where: { $0.id == itemID }) { visibleItems[index] = item }
     }
 

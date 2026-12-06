@@ -10,7 +10,7 @@
 -- Group and private posts, and posts whose voting has ended, are left out, matching
 -- what Search can open (search_fit_checks).
 --
--- Additive. Rollback: supabase/rollback/20261206000500_trending_tags.sql
+-- Additive. Rollback: supabase/rollback/20261206100100_trending_tags.sql
 
 create or replace function public.trending_tags(
     p_window_days integer default 14,

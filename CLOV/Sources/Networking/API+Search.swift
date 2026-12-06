@@ -33,7 +33,7 @@ extension API {
     }
 
     /// Most-used tags and occasions on recent posts the viewer can see, busiest
-    /// first. Requires migration 20261206000500.
+    /// first. Requires migration 20261206100100.
     static func fetchTrendingTags(windowDays: Int = 14, limit: Int = 12) async throws -> [TagCount] {
 #if DEBUG
         if SampleData.isActive { return SampleData.trendingTags }
@@ -44,7 +44,7 @@ extension API {
     }
 
     /// Looks matching `query` (title, caption, occasion, tags) and/or exactly tagged
-    /// `tag`, in `sort` order. Until migration 20261206000600 is applied, a text
+    /// `tag`, in `sort` order. Until migration 20261206100200 is applied, a text
     /// search falls back to the older caption-only feed search.
     static func searchLooks(query: String?, tag: String?, sort: LookSort, offset: Int, limit: Int,
                             friendIDs: Set<UUID>) async throws -> FeedPageResult {
@@ -66,7 +66,7 @@ extension API {
     }
 
     /// Tags and occasions containing `query`, with visible look counts. Until
-    /// migration 20261206000600 is applied, matches the known vocabulary without counts.
+    /// migration 20261206100200 is applied, matches the known vocabulary without counts.
     static func searchTags(query: String, limit: Int = 20) async throws -> [TagCount] {
 #if DEBUG
         if SampleData.isActive { return SampleData.searchTags(query: query) }
@@ -81,7 +81,7 @@ extension API {
     }
 
     /// People whose nickname or CLO·V ID contains `query` (2+ characters), never the
-    /// caller or a blocked pair. Until migration 20261206000600 is applied, uses the
+    /// caller or a blocked pair. Until migration 20261206100200 is applied, uses the
     /// Friends search and drops blocked people here.
     static func searchPeople(query: String, excluding userId: UUID, limit: Int = 20) async throws -> [AuthorInfoWithId] {
 #if DEBUG
