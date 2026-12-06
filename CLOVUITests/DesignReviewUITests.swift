@@ -134,15 +134,29 @@ final class DesignReviewUITests: XCTestCase {
         let analytics = app.buttons["profile.analytics"]
         XCTAssertTrue(analytics.waitForExistence(timeout: 10))
         analytics.tap()
-        XCTAssertTrue(app.staticTexts["Style momentum"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Insights"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["profile.menu"].exists)
-        XCTAssertTrue(app.staticTexts["Last 7 days"].exists)
         let votes = app.descendants(matching: .any)["profile.analytics.votes"].firstMatch
         XCTAssertTrue(votes.waitForExistence(timeout: 5))
-        XCTAssertEqual(votes.value as? String, "12")
+        XCTAssertEqual(votes.value as? String, "42", "Sample 7D votes on your looks")
+        XCTAssertTrue(app.buttons["profile.analytics.topLook"].exists, "Top look should open the post")
+        XCTAssertTrue(app.staticTexts["What wins for you"].exists)
+        let voting = app.descendants(matching: .any)["profile.analytics.voting"].firstMatch
+        XCTAssertTrue(voting.exists)
+        XCTAssertEqual(voting.value as? String,
+                       "Voted on 5 of the last 7 days. 3-day streak. 12 votes cast.")
         attach(app, name: "profile-style-analytics")
+
+        let allTime = app.buttons["All time"]
+        XCTAssertTrue(allTime.exists, "Range picker should offer All time")
+        allTime.tap()
+        let allVotes = app.descendants(matching: .any)["profile.analytics.votes"].firstMatch
+        let switched = expectation(for: NSPredicate(format: "value == '195'"), evaluatedWith: allVotes)
+        wait(for: [switched], timeout: 5)
+        attach(app, name: "profile-style-analytics-all")
+
         analytics.tap()
-        XCTAssertFalse(app.staticTexts["Style momentum"].exists)
+        XCTAssertFalse(app.staticTexts["Insights"].exists)
     }
 
     func testAnalyticsReflowsAtLargeTextSize() {
@@ -156,12 +170,12 @@ final class DesignReviewUITests: XCTestCase {
         analytics.tap()
 
         let votes = app.descendants(matching: .any)["profile.analytics.votes"].firstMatch
-        let posts = app.descendants(matching: .any)["profile.analytics.posts"].firstMatch
+        let bars = app.descendants(matching: .any)["profile.analytics.bars"].firstMatch
         XCTAssertTrue(votes.waitForExistence(timeout: 5))
-        XCTAssertTrue(posts.exists)
-        XCTAssertLessThanOrEqual(votes.frame.maxY, posts.frame.minY)
+        XCTAssertTrue(bars.exists)
+        XCTAssertLessThanOrEqual(votes.frame.maxY, bars.frame.minY)
         scroll(app)
-        XCTAssertLessThan(posts.frame.maxY, app.windows.firstMatch.frame.height * 0.85)
+        XCTAssertLessThan(bars.frame.maxY, app.windows.firstMatch.frame.height * 0.85)
         attach(app, name: "profile-style-analytics-dark-large-text")
     }
 
