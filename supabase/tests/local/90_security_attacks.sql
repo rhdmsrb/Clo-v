@@ -75,6 +75,10 @@ insert into public.fit_check_photos(id, fit_check_id, image_url, position) value
 insert into public.wardrobe_items(owner_id, image_url, category) select :B, 'bbbbbbbb-0000-0000-0000-000000000002/1.jpg', 'top';
 -- C votes on P1 so there is a voter identity to protect.
 insert into public.fit_check_votes(fit_check_id, photo_id, voter_id) values ('11111111-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-000000000001', :C);
+-- B comments on C's post, so block filtering of comments can be checked.
+insert into public.fit_check_comments(fit_check_id, commenter_id, body) values ('55555555-0000-0000-0000-000000000005', :B, 'nice');
+-- Triggers are off here, so set is_public the way sync_fit_check_audience would.
+update public.fit_checks set is_public = (audience = 'public');
 
 set session_replication_role = origin;
 
@@ -143,9 +147,19 @@ select t_check('Blocked A cannot like B post', t_run(:A, $q$insert into public.f
 select t_check('Blocked A cannot follow B', t_run(:A, $q$insert into public.profile_follows(follower_id, following_id) values ('aaaaaaaa-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002')$q$) like 'ERR:%');
 select t_check('Blocked A cannot friend-request B', t_run(:A, $q$select public.send_friend_request('bbbbbbbb-0000-0000-0000-000000000002')$q$) like 'ERR:%');
 select t_check('A cannot read B block row', t_val(:A, $q$select count(*) from public.blocked_users$q$) = '0');
+-- Block oracle (20261206000400): the helpers are not callable, but blocks still apply.
+select t_check('A cannot ask is_blocked_pair whether B blocked them', t_val(:A, $q$select public.is_blocked_pair('bbbbbbbb-0000-0000-0000-000000000002')::text$q$) like 'ERR:permission denied%');
+select t_check('A cannot use can_view_audience as a block oracle', t_val(:A, $q$select public.can_view_audience('bbbbbbbb-0000-0000-0000-000000000002', 'public', null)::text$q$) like 'ERR:permission denied%');
+select t_check('Popular feed works and hides the blocker from A',
+  t_val(:A, $q$select (bool_or(id = '55555555-0000-0000-0000-000000000005') and not bool_or(id = '11111111-0000-0000-0000-000000000001'))::text from public.popular_fit_checks()$q$) = 'true',
+  t_val(:A, $q$select string_agg(id::text, ',' order by id) from public.popular_fit_checks()$q$));
+select t_check('Popular feed still shows B posts to C', t_val(:C, $q$select count(*) from public.popular_fit_checks() where id = '11111111-0000-0000-0000-000000000001'$q$) = '1');
+select t_check('Blocked A cannot read B comments', t_val(:A, $q$select count(*) from public.fit_check_comments where commenter_id = 'bbbbbbbb-0000-0000-0000-000000000002'$q$) = '0');
+select t_check('C can read B comments', t_val(:C, $q$select count(*) from public.fit_check_comments where commenter_id = 'bbbbbbbb-0000-0000-0000-000000000002'$q$) = '1');
 
--- ---------- Fixed issues (20261206000100-300) and the flows they must keep working ----------
+-- ---------- Fixed issues (20261206000100-400) and the flows they must keep working ----------
 select t_run(:B, $q$select public.unblock_user('aaaaaaaa-0000-0000-0000-000000000001')$q$);
+select t_check('After unblocking, A sees B public post again', t_val(:A, $q$select count(*) from public.fit_checks where id = '11111111-0000-0000-0000-000000000001'$q$) = '1');
 -- Device tokens: no takeover of a fresh token owned by someone else.
 select t_run(:B, $q$select public.register_device_token('VICTIM-APNS-TOKEN')$q$);
 select t_check('B can re-register own token', t_run(:B, $q$select public.register_device_token('VICTIM-APNS-TOKEN')$q$) like 'OK:%');
