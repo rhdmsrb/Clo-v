@@ -55,6 +55,44 @@ extension API {
         return Set(rows.map(\.fitCheckId))
     }
 
+    private struct TallyRow: Decodable {
+        let fitCheckId: UUID
+        let photoId: UUID
+        let voteCount: Int
+        let isMine: Bool
+    }
+
+    private struct TalliesParams: Encodable {
+        let pFitCheckIds: [UUID]
+    }
+
+    /// Most ids `get_vote_tallies` reads; a feed page is smaller.
+    static let maxBatchTallyIDs = 50
+
+    /// Per-photo totals for many posts in one request (`get_vote_tallies`). Posts the viewer may
+    /// not see results for, and posts with no votes, are absent. `nil` when the RPC is not
+    /// deployed yet, so callers fall back to one summary request per post.
+    static func fetchVoteTallies(fitCheckIds: [UUID]) async throws -> [UUID: [LivePhotoTally]]? {
+#if DEBUG
+        if SampleData.isActive { return nil }
+#endif
+        guard !fitCheckIds.isEmpty else { return [:] }
+        let availability = RuntimeReadAvailability.shared
+        guard await availability.shouldTry(.voteTallies) else { return nil }
+        let rows: [TallyRow]
+        do {
+            rows = try await client.rpc("get_vote_tallies", params: TalliesParams(
+                pFitCheckIds: Array(fitCheckIds.prefix(maxBatchTallyIDs))
+            )).execute().value
+        } catch where isMissingColumnError(error) {
+            await availability.markUnavailable(.voteTallies)
+            return nil
+        }
+        return Dictionary(grouping: rows, by: \.fitCheckId).mapValues { postRows in
+            postRows.map { LivePhotoTally(photoId: $0.photoId, voteCount: $0.voteCount, isMine: $0.isMine) }
+        }
+    }
+
     private struct OwnVoteRow: Decodable {
         let photoId: UUID
     }
