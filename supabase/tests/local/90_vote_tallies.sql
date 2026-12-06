@@ -1,4 +1,4 @@
--- Run after 00_stub.sql. Covers 20261206000400_get_vote_tallies.sql and its rollback.
+-- Run after 00_stub.sql. Covers 20261206000500_get_vote_tallies.sql and its rollback.
 -- Stubs are not the real schema: a pass proves the SQL's logic, not that it fits the live DB.
 \set ON_ERROR_STOP on
 set client_min_messages = warning;
@@ -48,7 +48,10 @@ insert into public.fit_check_votes(fit_check_id, photo_id, voter_id) values
   (:draft::uuid, :p1::uuid, :v::uuid);
 
 \ir ../../migrations/20261108000100_fit_check_audience.sql
-\ir ../../migrations/20261206000400_get_vote_tallies.sql
+\ir ../../migrations/20261206000500_get_vote_tallies.sql
+-- As live after 20261206000400_hide_block_helpers: clients can no longer call the helper
+-- directly; the SECURITY DEFINER batch function must still work through it.
+revoke execute on function public.can_view_audience(uuid, text, uuid) from public, anon, authenticated;
 
 create function pg_temp.expect(label text, actual bigint, wanted bigint) returns void language plpgsql as $$
 begin
@@ -113,10 +116,11 @@ select pg_temp.expect('no user gets nothing', pg_temp.n('', format(
 -- Privileges and hardening.
 select pg_temp.expect('anon cannot execute', has_function_privilege('anon', 'public.get_vote_tallies(uuid[])', 'execute')::int, 0);
 select pg_temp.expect('authenticated can execute', has_function_privilege('authenticated', 'public.get_vote_tallies(uuid[])', 'execute')::int, 1);
+select pg_temp.expect('clients cannot call can_view_audience', has_function_privilege('authenticated', 'public.can_view_audience(uuid, text, uuid)', 'execute')::int, 0);
 select pg_temp.expect('definer with empty search_path', (select count(*) from pg_proc
   where proname = 'get_vote_tallies' and prosecdef and proconfig @> array['search_path=""']), 1);
 commit;
 
-\ir ../../rollback/20261206000400_get_vote_tallies.sql
+\ir ../../rollback/20261206000500_get_vote_tallies.sql
 select pg_temp.expect('rollback removes the function', (select count(*) from pg_proc where proname = 'get_vote_tallies'), 0);
 \echo ALL PASS

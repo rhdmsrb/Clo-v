@@ -10,7 +10,7 @@
 --
 -- At most 50 ids are read (a feed page is 24); extra ids are ignored.
 -- Additive: no table, policy or existing function changes. Old app builds never call it.
--- Rollback: supabase/rollback/20261206000400_get_vote_tallies.sql
+-- Rollback: supabase/rollback/20261206000500_get_vote_tallies.sql
 
 create or replace function public.get_vote_tallies(p_fit_check_ids uuid[])
 returns table (fit_check_id uuid, photo_id uuid, vote_count integer, is_mine boolean)
