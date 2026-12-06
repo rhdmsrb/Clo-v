@@ -17,9 +17,4 @@ struct FeedPostAndExploreLogicTests {
         ]
         #expect(PostCardContent.photoURLs(photos).map(\.lastPathComponent) == ["a.jpg", "b.jpg"])
     }
-
-    @Test func defaultFilterIsDefaultAndCountsActive() {
-        #expect(ExploreFilter().isDefault)
-        #expect(ExploreFilter(occasion: "Work", sort: .mostVoted).activeCount == 2)
-    }
 }

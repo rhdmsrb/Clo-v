@@ -38,6 +38,27 @@ final class RecentSearchesTests: XCTestCase {
         XCTAssertTrue(RecentSearches().adding("brunch").cleared().terms.isEmpty)
     }
 
+    func testPeopleAndTermsShareOneNewestFirstList() {
+        let maya = RecentPerson(id: UUID(), nickname: "maya", accountCode: "MAYA01", avatarUrl: nil)
+        let searches = RecentSearches().adding("brunch").adding(person: maya)
+        XCTAssertEqual(searches.entries, [.person(maya), .term("brunch")])
+        XCTAssertEqual(searches.terms, ["brunch"])
+    }
+
+    func testAddingTheSamePersonAgainMovesThemToFront() {
+        let id = UUID()
+        let old = RecentPerson(id: id, nickname: "maya", accountCode: "MAYA01", avatarUrl: nil)
+        let renamed = RecentPerson(id: id, nickname: "maya.k", accountCode: "MAYA01", avatarUrl: nil)
+        let searches = RecentSearches().adding(person: old).adding("brunch").adding(person: renamed)
+        XCTAssertEqual(searches.entries, [.person(renamed), .term("brunch")])
+    }
+
+    func testRemovingAPersonEntryLeavesTheRest() {
+        let maya = RecentPerson(id: UUID(), nickname: "maya", accountCode: "MAYA01", avatarUrl: nil)
+        let searches = RecentSearches().adding("brunch").adding(person: maya).removing(.person(maya))
+        XCTAssertEqual(searches.entries, [.term("brunch")])
+    }
+
     func testAddingDoesNotMutateTheOriginal() {
         let original = RecentSearches().adding("brunch")
         _ = original.adding("travel")
@@ -72,6 +93,31 @@ final class RecentSearchStoreTests: XCTestCase {
         let first = UUID(), second = UUID()
         store.save(RecentSearches().adding("brunch"), for: first)
         XCTAssertTrue(store.load(for: second).terms.isEmpty)
+    }
+
+    func testOlderWordsOnlyFormatStillLoads() {
+        let store = RecentSearchStore(defaults: defaults)
+        let user = UUID()
+        defaults.set(Data(#"{"terms":["brunch","interview"]}"#.utf8), forKey: store.key(for: user))
+        XCTAssertEqual(store.load(for: user).terms, ["brunch", "interview"])
+    }
+
+    func testPeopleRoundTrip() {
+        let store = RecentSearchStore(defaults: defaults)
+        let user = UUID()
+        let maya = RecentPerson(id: UUID(), nickname: "maya", accountCode: "MAYA01", avatarUrl: "https://x.test/a.jpg")
+        store.save(RecentSearches().adding(person: maya), for: user)
+        XCTAssertEqual(store.load(for: user).entries, [.person(maya)])
+    }
+
+    func testClearRemovesOnlyThatUsersList() {
+        let store = RecentSearchStore(defaults: defaults)
+        let first = UUID(), second = UUID()
+        store.save(RecentSearches().adding("brunch"), for: first)
+        store.save(RecentSearches().adding("travel"), for: second)
+        store.clear(for: first)
+        XCTAssertTrue(store.load(for: first).terms.isEmpty)
+        XCTAssertEqual(store.load(for: second).terms, ["travel"])
     }
 
     func testCorruptStoredDataLoadsAsEmpty() {

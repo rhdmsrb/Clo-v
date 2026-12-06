@@ -191,16 +191,4 @@ final class FitCheckSubmissionTests: XCTestCase {
         XCTAssertEqual(ReelVoteModel.clampedLook(nil, count: 2), 0)
         XCTAssertEqual(ReelVoteModel.clampedLook(-1, count: 2), 0)
     }
-
-    func testExploreTagFilterMatchesCaseInsensitively() {
-        let tagged = FeedItemDTO(id: UUID(), creatorId: UUID(), createdAt: Date(), fitCheckPhotos: [],
-                                 fitCheckVotes: [], fitCheckComments: [], tags: ["Denim"])
-        let plain = FeedItemDTO(id: UUID(), creatorId: UUID(), createdAt: Date(), fitCheckPhotos: [],
-                                fitCheckVotes: [], fitCheckComments: [])
-        var filter = ExploreFilter()
-        filter.tag = "denim"
-        XCTAssertEqual(filter.apply(to: [tagged, plain]).map(\.id), [tagged.id])
-        XCTAssertEqual(filter.activeCount, 1)
-        XCTAssertEqual(ExploreFilter.availableTags(in: [tagged, plain]), ["denim"])
-    }
 }

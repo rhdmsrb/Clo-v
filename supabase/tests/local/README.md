@@ -75,3 +75,19 @@ psql "$DB_URL" -f supabase/tests/local/90_security_attacks.sql
 The last line should read `69 passed, 0 failed`. Without the four 20261206
 migrations, 9 checks fail (the issues they fix). The snapshot predates
 20261109000100, which was applied to the live project the same day.
+
+## Search functions (trending_tags, search_fit_checks, search_tags, search_people)
+
+On a fresh disposable PostgreSQL 17 database, set up exactly as for the attack
+suite above (bootstrap, storage stub, the 2026-12-06 snapshot and its five
+migrations), then:
+
+```sh
+for m in 20261206100100_trending_tags 20261206100200_search_functions; do
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/$m.sql; done
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/local/95_search.sql
+```
+
+Expect `ALL PASS`. It checks visibility (friends-only, blocks, ended, private),
+LIKE escaping, tag matching, sort order, people search limits, that anon can't
+call the functions, and both rollbacks.
