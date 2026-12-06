@@ -59,11 +59,11 @@ struct ProfileStatsRow: View {
     }
 }
 
-/// "+ Group", "+ Join", then one circle per group that opens its feed.
+/// "+ Group" (opens Group Add, which offers both Create and Join), then one
+/// circle per group that opens its feed.
 struct ProfileGroupsRow: View {
     let groups: [FashionGroup]
-    let onCreate: () -> Void
-    let onJoin: () -> Void
+    let onAdd: () -> Void
 
     private static let circleSize: CGFloat = 52
     /// Labels sit under fixed-size circles, so cap their growth.
@@ -72,8 +72,7 @@ struct ProfileGroupsRow: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 14) {
-                addButton("Group", accessibilityLabel: "Create group", id: "profile.addGroup", action: onCreate)
-                addButton("Join", accessibilityLabel: "Join group", id: "profile.joinGroup", action: onJoin)
+                addButton("Group", accessibilityLabel: "Create or join a group", id: "profile.addGroup", action: onAdd)
                 ForEach(groups) { group in
                     NavigationLink { GroupDetailView(groupId: group.id) } label: { circle(group) }
                         .buttonStyle(.plain)

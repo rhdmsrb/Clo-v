@@ -187,7 +187,7 @@ struct FeedSortMenu: View {
 
     var body: some View {
         Menu {
-            Button("Recommended", systemImage: "sparkles") { sort = .forYou }
+            Button("Recommended", systemImage: "heart") { sort = .forYou }
             Button("Newest", systemImage: "clock") { sort = .newest }
             Button("Most voted", systemImage: "chart.bar.fill") { sort = .votes }
         } label: {

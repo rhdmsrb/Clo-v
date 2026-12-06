@@ -422,14 +422,11 @@ struct AuthHeroBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                Image(systemName: "sparkles").accessibilityHidden(true)
-                Text("CLO·V")
-                    .font(Theme.editorialFont(size: 28, relativeTo: .title2))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .foregroundStyle(Color.white)
+            Text("CLO·V")
+                .font(Theme.editorialFont(size: 28, relativeTo: .title2))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(Color.white)
             Spacer(minLength: 12)
             Text(title)
                 .font(Theme.editorialFont(size: 44, relativeTo: .largeTitle))

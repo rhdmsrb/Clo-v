@@ -106,8 +106,7 @@ struct AccountView: View {
             )
             ProfileGroupsRow(
                 groups: groups,
-                onCreate: { groupAddMode = .create },
-                onJoin: { groupAddMode = .join }
+                onAdd: { groupAddMode = .create }
             )
         }
     }
@@ -199,7 +198,7 @@ struct AccountView: View {
 
     private var menu: some View {
         Menu {
-            Button("Wardrobe", systemImage: "hanger") { destination = .wardrobe }
+            Button("Wardrobe", systemImage: "tshirt") { destination = .wardrobe }
                 .accessibilityIdentifier("profileShortcut_Wardrobe")
             Button("Groups", systemImage: "person.3") { destination = .groups }
                 .accessibilityIdentifier("profileShortcut_Groups")

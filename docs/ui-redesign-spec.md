@@ -103,7 +103,7 @@ Routes:
 - Home Feed image tap, Explore tile, Profile grid tile, Group Feed card: Vote screen 1 (use the existing `FitCheckRoute`)
 - Vote screen 1 comment icon: Vote screen 2
 - Feed header bell: Notifications (existing)
-- Profile "+ Group" / "+ Join": Group Add (5.6b)
+- Profile "+ Group": Group Add (5.6b), which has both Create and Join
 - Profile group circle: that group's Group Feed
 - Profile menu: Wardrobe, Friends, Your week, Privacy, Appearance, Log out, Delete account
 
@@ -180,13 +180,13 @@ Unique description*
 ```
 (avatar)  HIMAWARI                          [menu]
             X          Y          Z
- (+)Group  (+)Join   (circle) (circle) (circle)
+ (+)Group  (circle) (circle) (circle)
  [  Edit  ]   [  Share  ]   [ analytics ]
  masonry grid of my Fit-Checks
 ```
 
 - Header: avatar, nickname, hamburger menu. Stats: Fit-Checks, Followers, Following (D13). Followers and Following keep opening their lists.
-- Groups row: `+ Group`, `+ Join`, then the user's groups. Tap a group for its feed.
+- Groups row: `+ Group` (Group Add sheet covers Create and Join), then the user's groups. Tap a group for its feed.
 - **Edit** opens the existing Edit profile sheet. **Share** shares a profile link (D12 applies). **Analytics** opens the existing "Your week" insights screen for now; per-post analytics can follow.
 - Below: a segmented control **Live / Ended / Saved** (Saved per D11), then the masonry grid. Keep terminate and delete on the user's own posts (they exist today).
 - The menu holds Wardrobe, Friends, Your week, Privacy, Appearance, Log out and Delete account, so nothing is lost.
