@@ -164,6 +164,8 @@ final class AppState: ObservableObject {
         // the profile error screen with no way back to the login form.
         // Needs the still-valid session, so it runs before the state is cleared.
         await Self.unregisterDeviceTokenWithTimeout()
+        // Searches are private to this person; the next one to sign in starts clean.
+        RecentSearchStore().clear(for: userId)
         isRecoveringPassword = false
         session = nil
         profile = nil

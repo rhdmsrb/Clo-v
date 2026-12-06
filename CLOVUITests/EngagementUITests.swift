@@ -20,29 +20,39 @@ final class EngagementUITests: XCTestCase {
         add(shot)
     }
 
+    /// Tapping the bar shows Cancel, Recent and Trending now; a trending tag runs a search that
+    /// is remembered, a recent can be removed with its x, and Cancel returns to the grid.
     func testSearchRemembersRecentsAndCanClearThem() throws {
         let app = launch()
         app.openExplore()
-
-        // Focusing the empty field shows ideas to try (no history yet).
         let field = app.textFields["search.query"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Search field missing.")
         field.tap()
-        let suggestion = app.buttons["suggestion_Brunch"]
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 10), "Suggestions missing.")
-        attach(app, "1-suggestions")
-        suggestion.tap()
+        XCTAssertTrue(app.buttons["search.cancel"].waitForExistence(timeout: 5), "Cancel missing.")
+        // Recents persist per user on the simulator, so start from a clean list.
+        if app.buttons["search.clearRecents"].exists { app.buttons["search.clearRecents"].tap() }
 
-        // Searching puts the term into the field; clearing the field shows it as a recent.
-        XCTAssertEqual(field.value as? String, "Brunch")
+        let trendingChip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'trending_'")).firstMatch
+        XCTAssertTrue(trendingChip.waitForExistence(timeout: 10), "Trending now missing.")
+        attach(app, "1-focused")
+        let tagName = trendingChip.label
+        trendingChip.tap()
+
+        // The tag runs as a search; clearing the field shows it under Recent.
+        XCTAssertEqual(field.value as? String, tagName)
         app.buttons["Clear search"].tap()
-        let recent = app.buttons["recent_Brunch"]
+        let recent = app.buttons["recent_\(tagName)"]
         XCTAssertTrue(recent.waitForExistence(timeout: 5), "Search was not remembered.")
         attach(app, "2-recent")
 
-        app.buttons["search.clearRecents"].tap()
-        XCTAssertFalse(app.buttons["recent_Brunch"].exists, "Clear did not remove recents.")
-        XCTAssertTrue(app.buttons["suggestion_Brunch"].waitForExistence(timeout: 5), "Suggestions should return.")
+        app.buttons["recent.remove_\(tagName)"].tap()
+        XCTAssertFalse(recent.exists, "The x did not remove the recent.")
+        XCTAssertFalse(app.buttons["search.clearRecents"].exists, "Clear all should hide with no recents.")
+
+        app.buttons["search.cancel"].tap()
+        XCTAssertFalse(app.buttons["search.cancel"].exists, "Cancel should leave search.")
+        XCTAssertTrue(app.descendants(matching: .any)["explore-tile"].firstMatch.waitForExistence(timeout: 10),
+                      "The grid should come back after Cancel.")
     }
 
     func testFeedPhotosAutoAdvanceAndCanStillBeSwiped() throws {

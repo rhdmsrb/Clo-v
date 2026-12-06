@@ -118,6 +118,20 @@ extension SampleData {
         return visible.filter { !isExpired($0.expiresAt) } + visible.filter { isExpired($0.expiresAt) }
     }
 
+    /// Tags and occasions across the sample feed, counted once per post, busiest first.
+    static var trendingTags: [TagCount] {
+        let perPost = publicFeed.map { item in
+            Set((item.tags ?? []).map { $0.lowercased() }
+                + (item.occasion ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
+                .subtracting([""])
+        }
+        let counts = perPost.reduce(into: [String: Int]()) { totals, tags in
+            tags.forEach { totals[$0, default: 0] += 1 }
+        }
+        return counts.map { TagCount(tag: $0.key, lookCount: $0.value) }
+            .sorted { $0.lookCount != $1.lookCount ? $0.lookCount > $1.lookCount : $0.tag < $1.tag }
+    }
+
     static func feedPage(offset: Int, limit: Int, search: String, occasion: String?,
                          followingIDs: Set<UUID>?) -> API.FeedPageResult {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

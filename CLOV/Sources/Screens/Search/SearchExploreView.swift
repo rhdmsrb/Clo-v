@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Explore: a search bar over an edge-to-edge photo mosaic. With no search the grid
 /// shows popular posts, then the newest; a search shows the newest matches.
-/// Tapping a tile opens the vote screen.
+/// Tapping the bar enters search mode (Cancel leaves it): with nothing typed it
+/// shows recent searches and trending tags. Tapping a tile opens the vote screen.
 struct SearchExploreView: View {
     @EnvironmentObject private var appState: AppState
     @State private var query = ""
@@ -22,6 +23,13 @@ struct SearchExploreView: View {
     @State private var relationshipsNotice: String?
     @State private var openedRoute: FitCheckRoute?
     @State private var recents = RecentSearches()
+    /// Entered by focusing the field, left only with Cancel, so dismissing the
+    /// keyboard doesn't throw away the recent/trending panel.
+    @State private var isSearchMode = false
+    @State private var trending: [TagCount] = []
+    @State private var hasLoadedTrending = false
+    @State private var openedPerson: RecentPerson?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isSearchFocused: Bool
     @Environment(\.isTabActive) private var isTabActive
 
@@ -40,15 +48,20 @@ struct SearchExploreView: View {
     var body: some View {
         VStack(spacing: 0) {
             // Pinned above the grid so the field keeps focus while results reload.
-            VStack(alignment: .leading, spacing: Spacing.m) {
+            HStack(spacing: Spacing.s) {
                 searchField
-                searchSuggestions
+                if isSearchMode { cancelButton }
             }
             .padding(.horizontal, Self.pagePadding)
             .padding(.vertical, Spacing.s)
-            ScrollView { scrollContent }
-                .scrollDismissesKeyboard(.interactively)
-                .refreshable { await load(refreshRelationships: true) }
+            if isShowingFocusedPanel {
+                ScrollView { focusedPanel }
+                    .scrollDismissesKeyboard(.interactively)
+            } else {
+                ScrollView { scrollContent }
+                    .scrollDismissesKeyboard(.interactively)
+                    .refreshable { await load(refreshRelationships: true) }
+            }
         }
         .clearsTabBar()
         .background(Theme.card)
@@ -56,6 +69,13 @@ struct SearchExploreView: View {
         .navigationBarHidden(true)
         .onChange(of: isTabActive) { _, active in
             if !active { isSearchFocused = false }
+        }
+        .onChange(of: isSearchFocused) { _, focused in
+            guard focused, !isSearchMode else { return }
+            withAnimation(reduceMotion ? nil : .snappy) { isSearchMode = true }
+        }
+        .task(id: isSearchMode) {
+            if isSearchMode { await loadTrendingIfNeeded() }
         }
         .task(id: searchTerm) {
             if hasLoaded {
@@ -67,6 +87,7 @@ struct SearchExploreView: View {
         .task { recents = Self.recentStore.load(for: appState.userId) }
         .navigationDestination(for: FitCheckRoute.self) { route in routeDestination(route) }
         .navigationDestination(item: $openedRoute) { route in routeDestination(route) }
+        .navigationDestination(item: $openedPerson) { person in FriendProfileView(person: person.asAuthor) }
     }
 
     private var scrollContent: some View {
@@ -144,53 +165,60 @@ struct SearchExploreView: View {
         .background(Theme.muted, in: Capsule(style: .continuous))
     }
 
-    // MARK: - Recent searches and suggestions
+    private var isShowingFocusedPanel: Bool { isSearchMode && searchTerm.isEmpty }
 
-    /// Recent searches (or a few ideas to try) while the field is focused and
-    /// empty. Hidden once the user types, so it never competes with results.
-    @ViewBuilder
-    private var searchSuggestions: some View {
-        if isSearchFocused, searchTerm.isEmpty {
-            if recents.terms.isEmpty {
-                suggestionGroup(title: "TRY SEARCHING", terms: Self.suggestions, icon: "magnifyingglass", isRecent: false)
-            } else {
-                suggestionGroup(title: "RECENT", terms: recents.terms, icon: "clock.arrow.circlepath", isRecent: true)
-            }
-        }
+    private var cancelButton: some View {
+        Button("Cancel", action: cancelSearch)
+            .font(Theme.body)
+            .foregroundStyle(Theme.ink)
+            .frame(minHeight: Theme.minTapSize)
+            .fixedSize()
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+            .accessibilityIdentifier("search.cancel")
     }
 
-    private func suggestionGroup(title: String, terms: [String], icon: String, isRecent: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title)
-                    .font(Theme.micro).tracking(1.1)
-                    .foregroundStyle(Theme.mutedForeground)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if isRecent {
-                    Button("Clear") { update(recents.cleared()) }
-                        .font(Theme.label)
-                        .foregroundStyle(Theme.accentDeep)
-                        .frame(minWidth: Theme.minTapSize, minHeight: Theme.minTapSize)
-                        .contentShape(Rectangle())
-                        .accessibilityLabel("Clear recent searches")
-                        .accessibilityIdentifier("search.clearRecents")
-                }
-            }
-            FlowLayout(spacing: 8) {
-                ForEach(terms, id: \.self) { term in
-                    Button { applySearch(term) } label: {
-                        Label(term, systemImage: icon)
-                    }
-                    .buttonStyle(ChipButtonStyle(isSelected: false, font: Theme.label, horizontalPadding: 14))
-                    .contextMenu {
-                        if isRecent {
-                            Button("Remove", systemImage: "xmark", role: .destructive) { update(recents.removing(term)) }
-                        }
-                    }
-                    .accessibilityIdentifier("\(isRecent ? "recent" : "suggestion")_\(term)")
-                }
-            }
+    // MARK: - Recent searches and trending
+
+    private var focusedPanel: some View {
+        SearchFocusedPanel(
+            recents: recents,
+            trending: trending,
+            onSelectTerm: applySearch,
+            onSelectPerson: openPerson,
+            onSelectTag: { applySearch(SearchVocabulary.displayName(for: $0)) },
+            onRemove: { update(recents.removing($0)) },
+            onClearAll: { update(recents.cleared()) }
+        )
+        .padding(.horizontal, Self.pagePadding)
+        .padding(.bottom, Self.pagePadding)
+    }
+
+    private func cancelSearch() {
+        query = ""
+        isSearchFocused = false
+        withAnimation(reduceMotion ? nil : .snappy) { isSearchMode = false }
+    }
+
+    private func openPerson(_ person: RecentPerson) {
+        update(recents.adding(person: person))
+        isSearchFocused = false
+        openedPerson = person
+    }
+
+    /// Trending tags once per screen; the known vocabulary stands in if the call fails.
+    @MainActor
+    private func loadTrendingIfNeeded() async {
+        guard !hasLoadedTrending else { return }
+        do {
+            let tags = try await API.fetchTrendingTags()
+            trending = tags.isEmpty ? SearchVocabulary.fallbackTrending : tags
+            hasLoadedTrending = true
+        } catch is CancellationError {
+            return
+        } catch {
+            Log.app.error("Trending tags failed: \(error.localizedDescription)")
+            trending = SearchVocabulary.fallbackTrending
+            hasLoadedTrending = true
         }
     }
 
