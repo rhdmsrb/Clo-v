@@ -94,7 +94,8 @@ struct FeedView: View {
                 onToggleFollow: { toggleFollow(item.creatorId, follow: $0) },
                 onEvent: { logEvent(item, event: $0) },
                 onImpression: { logImpression(for: item) },
-                onVoteChange: { photoId, total in applyVote(photoId: photoId, total: total, itemID: item.id) }
+                onVoteChange: { photoId, total in applyVote(photoId: photoId, total: total, itemID: item.id) },
+                onLikeChange: { likeChangedElsewhere($0, itemID: item.id) }
             )
         } else {
             FitCheckDetailView(fitCheckId: route.id)
@@ -411,19 +412,22 @@ struct FeedView: View {
         likedIDs.formUnion(liked.intersection(posts))
     }
 
-    /// Throws so `LikeButton` can roll back its optimistic state.
+    /// Optimistic: the liked set and the row's like total change before the request, and
+    /// both roll back if it fails. Throws so `LikeButton` can roll back its own state too.
     private func setLiked(_ like: Bool, item: FeedItemDTO) async throws {
+        let wasLiked = likedIDs.contains(item.id)
+        guard like != wasLiked else { return }
         pendingLikeIDs.insert(item.id)
         defer { pendingLikeIDs.remove(item.id) }
+        applyLike(like, wasLiked: wasLiked, itemID: item.id)
         do {
             if like {
                 try await API.likeFitCheck(id: item.id, userId: appState.userId)
-                likedIDs.insert(item.id)
             } else {
                 try await API.unlikeFitCheck(id: item.id, userId: appState.userId)
-                likedIDs.remove(item.id)
             }
         } catch {
+            applyLike(wasLiked, wasLiked: like, itemID: item.id)
             if !(error is CancellationError) {
                 Log.app.error("Like toggle failed: \(error.localizedDescription)")
                 withAnimation(Theme.animation(Theme.quick, reduceMotion: reduceMotion)) {
@@ -431,6 +435,25 @@ struct FeedView: View {
                 }
             }
             throw error
+        }
+    }
+
+    /// Records a like change in the liked set and in the row's like total.
+    private func applyLike(_ liked: Bool, wasLiked: Bool, itemID: UUID) {
+        if liked { likedIDs.insert(itemID) } else { likedIDs.remove(itemID) }
+        updateItem(itemID) { PostCardContent.applyingLike(liked, wasLiked: wasLiked, to: $0) }
+    }
+
+    /// A like the server already confirmed on another screen (the vote screen).
+    private func likeChangedElsewhere(_ liked: Bool, itemID: UUID) {
+        applyLike(liked, wasLiked: likedIDs.contains(itemID), itemID: itemID)
+    }
+
+    /// Replaces one post in both the loaded and the visible lists.
+    private func updateItem(_ id: UUID, _ transform: (FeedItemDTO) -> FeedItemDTO) {
+        if let index = items.firstIndex(where: { $0.id == id }) { items[index] = transform(items[index]) }
+        if let index = visibleItems.firstIndex(where: { $0.id == id }) {
+            visibleItems[index] = transform(visibleItems[index])
         }
     }
 

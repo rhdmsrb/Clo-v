@@ -11,6 +11,8 @@ struct VoteFanScreen: View {
     let onImpression: () -> Void
     /// Reports the viewer's vote and the new total so the feed card can update in place.
     let onVoteChange: ((UUID?, Int) -> Void)?
+    /// Reports a like or unlike the server confirmed, so the feed card shows it on return.
+    let onLikeChange: ((Bool) -> Void)?
 
     @EnvironmentObject private var appState: AppState
     @Environment(\.dismiss) private var dismiss
@@ -29,10 +31,10 @@ struct VoteFanScreen: View {
     @FocusState private var isInputFocused: Bool
     /// Bumped by the comment button; the scroll view jumps to the comments panel.
     @State private var commentsScrollRequest = 0
-    @ScaledMetric(relativeTo: .body) private var backButtonSize: CGFloat = 34
-    @ScaledMetric(relativeTo: .body) private var authorAvatarSize: CGFloat = 30
     /// The viewer's just-posted comment, scrolled into view once the list shows it.
     @State private var commentScrollTarget: UUID?
+    @ScaledMetric(relativeTo: .body) private var backButtonSize: CGFloat = 34
+    @ScaledMetric(relativeTo: .body) private var authorAvatarSize: CGFloat = 30
 
     private static let undoToastDuration: Duration = .seconds(5)
     private static let commentsAnchor = "voteFanCommentsAnchor"
@@ -42,7 +44,8 @@ struct VoteFanScreen: View {
     init(item: FeedItemDTO, voterId: UUID, isFollowing: Bool, initialPhotoIndex: Int? = nil,
          onToggleFollow: @escaping (Bool) -> Void,
          onEvent: @escaping (String) -> Void, onImpression: @escaping () -> Void,
-         onVoteChange: ((UUID?, Int) -> Void)? = nil) {
+         onVoteChange: ((UUID?, Int) -> Void)? = nil,
+         onLikeChange: ((Bool) -> Void)? = nil) {
         self.item = item
         self.voterId = voterId
         self.isFollowing = isFollowing
@@ -50,6 +53,7 @@ struct VoteFanScreen: View {
         self.onEvent = onEvent
         self.onImpression = onImpression
         self.onVoteChange = onVoteChange
+        self.onLikeChange = onLikeChange
         _model = StateObject(wrappedValue: ReelVoteModel(item: item, voterId: voterId, initialLook: initialPhotoIndex))
         _commentsModel = StateObject(wrappedValue: VoteFanCommentsModel(fitCheckId: item.id))
         _likeCount = State(initialValue: item.likeCount)
@@ -89,16 +93,16 @@ struct VoteFanScreen: View {
                 .onChange(of: commentsScrollRequest) { _, _ in
                     withAnimation(reduceMotion ? nil : Theme.settle) { proxy.scrollTo(Self.commentsAnchor, anchor: .top) }
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) { commentInput }
-                .overlay(alignment: .bottom) { undoToast.padding(.bottom, 80) }
-            }
-        }
                 // Comments read oldest first, so a new one lands at the bottom; bring it into view.
                 .onChange(of: commentScrollTarget) { _, target in
                     guard let target else { return }
                     withAnimation(reduceMotion ? nil : Theme.settle) { proxy.scrollTo(target, anchor: .bottom) }
                     commentScrollTarget = nil
                 }
+                .safeAreaInset(edge: .bottom, spacing: 0) { commentInput }
+                .overlay(alignment: .bottom) { undoToast.padding(.bottom, 80) }
+            }
+        }
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -290,6 +294,7 @@ struct VoteFanScreen: View {
             LikeButton(isLiked: isLiked, count: likeCount) { wantsLike in
                 if wantsLike { try await API.likeFitCheck(id: item.id, userId: voterId) }
                 else { try await API.unlikeFitCheck(id: item.id, userId: voterId) }
+                onLikeChange?(wantsLike)
                 onEvent(wantsLike ? "like" : "unlike")
             }
             commentButton
@@ -344,12 +349,12 @@ struct VoteFanScreen: View {
             guard posted else { return }
             draft = ""
             isInputFocused = false
+            commentScrollTarget = commentsModel.comments.last?.id
             appState.contentDidChange()
         }
     }
 
     // MARK: Voting
-            commentScrollTarget = commentsModel.comments.last?.id
 
     private var photoIds: [UUID] { model.photos.map(\.id) }
 

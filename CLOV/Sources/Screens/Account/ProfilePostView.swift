@@ -89,11 +89,16 @@ struct ProfilePostView: View {
     }
 
     /// Throws so `LikeButton` can roll back its optimistic state.
+    /// Updates the shown like total along with `isLiked`, so the button's re-sync keeps the
+    /// new count instead of falling back to the count from load.
     private func setLiked(_ like: Bool, item: FeedItemDTO) async throws {
         if like {
             try await API.likeFitCheck(id: item.id, userId: appState.userId)
         } else {
             try await API.unlikeFitCheck(id: item.id, userId: appState.userId)
+        }
+        if case .post(let shown) = phase, shown.id == item.id {
+            phase = .post(PostCardContent.applyingLike(like, wasLiked: isLiked, to: shown))
         }
         isLiked = like
     }

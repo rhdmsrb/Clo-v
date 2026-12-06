@@ -68,6 +68,23 @@ enum PostCardContent {
         return count
     }
 
+    /// A copy of `item` whose like total reflects the viewer going from `wasLiked` to `isLiked`.
+    /// The feed keeps this copy as its row, so a card that re-syncs (or is rebuilt while
+    /// scrolling) shows the new total instead of the count from page load.
+    static func applyingLike(_ isLiked: Bool, wasLiked: Bool, to item: FeedItemDTO) -> FeedItemDTO {
+        guard isLiked != wasLiked else { return item }
+        var updated = item
+        updated.likeCount = max(0, (item.likeCount ?? 0) + (isLiked ? 1 : -1))
+        return updated
+    }
+
+    /// "1 like", "1,280 likes"; nil (line hidden) when nobody has liked the post.
+    static func likesText(_ count: Int?, locale: Locale = .current) -> String? {
+        guard let count, count > 0 else { return nil }
+        let number = count.formatted(.number.locale(locale))
+        return count == 1 ? "\(number) like" : "\(number) likes"
+    }
+
     /// A copy of `item` that records the viewer's vote (`nil` clears it), so a card
     /// that scrolls away and is rebuilt still knows how the viewer voted. Other
     /// voters' rows are kept, and the total moves only when the vote is added or removed.
