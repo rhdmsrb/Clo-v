@@ -193,7 +193,7 @@ struct StyleInsightsView: View {
                                 metric("Votes", value: report.votesCast, icon: "hand.thumbsup.fill")
                                 metric("Fit-Checks", value: report.fitChecksPosted, icon: "camera.fill")
                                 metric("Comments", value: report.commentsWritten, icon: "bubble.left.fill")
-                                metric("New pieces", value: report.wardrobePiecesAdded, icon: "hanger")
+                                metric("New pieces", value: report.wardrobePiecesAdded, icon: "tshirt.fill")
                             }
 
                             if let occasion = report.topOccasion {

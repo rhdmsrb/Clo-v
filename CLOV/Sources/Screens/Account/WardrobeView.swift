@@ -137,7 +137,7 @@ struct WardrobeView: View {
             OutfitPlannerView(wardrobeItems: items)
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "hanger")
+                Image(systemName: "calendar")
                     .font(Theme.headline)
                     .foregroundStyle(Theme.accentDeep)
                     .frame(width: Theme.minTapSize, height: Theme.minTapSize)
@@ -187,7 +187,7 @@ struct WardrobeView: View {
                 AsyncStateView(isLoading: isLoading, error: error, isEmpty: visibleItems.isEmpty,
                                emptyText: emptyText, topPadding: 36,
                                hasLoaded: hasLoaded, retry: { await load() },
-                               emptyIcon: "hanger",
+                               emptyIllustration: .photoStack,
                                emptyTitle: filter.isActive ? "No matches" : "Your wardrobe is empty",
                                emptyActionTitle: filter.isActive ? nil : "Add a piece",
                                emptyAction: filter.isActive ? nil : { showAdd = true },
