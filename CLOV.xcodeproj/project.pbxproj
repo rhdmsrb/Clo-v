@@ -32,6 +32,7 @@
 		136A58F1BD755DFBC2CC8A3D /* StyleInsightsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45AF7FC43B19396D797F916A /* StyleInsightsPanel.swift */; };
 		13CCC216EE028EFC1BCC127F /* ThemeControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01529DE304519A9EA4671E49 /* ThemeControls.swift */; };
 		13F1E3DD21786B739C1ED0D8 /* TabNavigationHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5E1D895609A39698220F69F /* TabNavigationHelpers.swift */; };
+		13FEA84562FDB0C2C5E82E9B /* FeedVoteSummaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60F99E310F68456C633ABDFE /* FeedVoteSummaries.swift */; };
 		142BA3EAA3B19DB3DE0A9844 /* WeatherOutfitSuggesterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2467194F7ED24A8CEB03300 /* WeatherOutfitSuggesterTests.swift */; };
 		15F9E9A3505DA0EC7BA67211 /* PhotoCropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 768A9E908DEA8E8DC586F0F4 /* PhotoCropView.swift */; };
 		166212FEB21FC47EBB9A85B8 /* StyleInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC19350E507C9127B8C2C03 /* StyleInsightsView.swift */; };
@@ -206,6 +207,7 @@
 		D1DEA96DC6ECD9B45C1DCABC /* VoteFanSafetyMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF80B6770ADA0349C5E49F90 /* VoteFanSafetyMenu.swift */; };
 		D262E1D60D388594269CC5A5 /* MasonryGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 700C8AD2D3F578BFF4279CEA /* MasonryGrid.swift */; };
 		D3D83FDAA4F75A892CC82CDF /* VoteInsight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C6E9DBE3F3F8C52FCAC50FD /* VoteInsight.swift */; };
+		D58CA325981C15D3D246B898 /* FeedVoteSummariesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C67450CB3C9B467B3C435C /* FeedVoteSummariesTests.swift */; };
 		D63732D90DB63E1047C649DB /* StyleInsightsCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9C470CCEA3FA759B3B11CC8 /* StyleInsightsCalculatorTests.swift */; };
 		D771626B19B3D85E02BED531 /* ThumbnailStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79BCD3D63DA62E65E1B37EF4 /* ThumbnailStrip.swift */; };
 		D7FBA43654FA7EA03C7B7330 /* FitCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BE97C2D698CC732F98485BB /* FitCard.swift */; };
@@ -363,6 +365,7 @@
 		5CAF7E2C4AE73297238729C1 /* ResultShareImageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultShareImageTests.swift; sourceTree = "<group>"; };
 		5F62083D585C1AB5AF4B95BB /* VoteInsightTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoteInsightTests.swift; sourceTree = "<group>"; };
 		60B6CFBB41051CE1E7BA71F7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		60F99E310F68456C633ABDFE /* FeedVoteSummaries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedVoteSummaries.swift; sourceTree = "<group>"; };
 		6223DAB06EDAFBC2420FA8CF /* SessionCheckPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCheckPolicyTests.swift; sourceTree = "<group>"; };
 		624ADB10CAED2A7EADEF4C6E /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
 		64ED974D6309F6D0B3D901A3 /* SupabaseManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseManager.swift; sourceTree = "<group>"; };
@@ -382,6 +385,7 @@
 		6FF96D0CEA8BFD831121CB0E /* OpenSans-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "OpenSans-SemiBold.ttf"; sourceTree = "<group>"; };
 		700C8AD2D3F578BFF4279CEA /* MasonryGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasonryGrid.swift; sourceTree = "<group>"; };
 		7351EE1B7F3C401FD8538F23 /* API+SchemaErrors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "API+SchemaErrors.swift"; sourceTree = "<group>"; };
+		73C67450CB3C9B467B3C435C /* FeedVoteSummariesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedVoteSummariesTests.swift; sourceTree = "<group>"; };
 		756A5407D4877C806BEEE7DE /* PlusButtonUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlusButtonUITests.swift; sourceTree = "<group>"; };
 		768A9E908DEA8E8DC586F0F4 /* PhotoCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCropView.swift; sourceTree = "<group>"; };
 		76E105A61271F8B628E1066D /* OptimisticToggle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptimisticToggle.swift; sourceTree = "<group>"; };
@@ -564,6 +568,7 @@
 				D05B93DF949A5ABCE425EDBB /* FeedLikesAndCommentOrderTests.swift */,
 				20B50936775883F2A60B28F3 /* FeedPostAndExploreLogicTests.swift */,
 				55ABC0970B4A99C35D8DF127 /* FeedPostTextTests.swift */,
+				73C67450CB3C9B467B3C435C /* FeedVoteSummariesTests.swift */,
 				FA8A723C526218280376187B /* FitCheckSubmissionTests.swift */,
 				FB3E8525FB0BE1390E9CB974 /* FlowLayoutTests.swift */,
 				171B46C81F7AC7B9674D3E05 /* GroupsLogicTests.swift */,
@@ -813,6 +818,7 @@
 			isa = PBXGroup;
 			children = (
 				BDD00B6C0E33075FEAB95872 /* Engagement.swift */,
+				60F99E310F68456C633ABDFE /* FeedVoteSummaries.swift */,
 				2E7A177FD958A0AAE176308D /* LocalWeatherPrompt.swift */,
 				B47B1ADAFAD28CC8BD517460 /* Models.swift */,
 				1FAAA94FD81797E40B903357 /* OutfitSelection.swift */,
@@ -1123,6 +1129,7 @@
 				E53C8A1969B92128AD8B0781 /* FeedLikesAndCommentOrderTests.swift in Sources */,
 				BA8D8B39EEFF3262A4B721AA /* FeedPostAndExploreLogicTests.swift in Sources */,
 				EB2C55DD28CEF18EAD453C76 /* FeedPostTextTests.swift in Sources */,
+				D58CA325981C15D3D246B898 /* FeedVoteSummariesTests.swift in Sources */,
 				F2ADA1A6FC68CB56DC54AE19 /* FitCheckSubmissionTests.swift in Sources */,
 				31D37E101C8B8F58E94DA736 /* FlowLayoutTests.swift in Sources */,
 				695D42E01D6B1400EE165697 /* GroupsLogicTests.swift in Sources */,
@@ -1219,6 +1226,7 @@
 				5F6C09080F236DD642BF2750 /* FeedPostCard.swift in Sources */,
 				0286760E95CA39CA12D6A6BA /* FeedRanking.swift in Sources */,
 				BE8B6EF93360C3FEB5C044CC /* FeedView.swift in Sources */,
+				13FEA84562FDB0C2C5E82E9B /* FeedVoteSummaries.swift in Sources */,
 				1943D1C1D023087B5941C0B8 /* FilterChip.swift in Sources */,
 				D7FBA43654FA7EA03C7B7330 /* FitCard.swift in Sources */,
 				3DA05612AA4D9690526D3DDD /* FitCheckContextMenu.swift in Sources */,

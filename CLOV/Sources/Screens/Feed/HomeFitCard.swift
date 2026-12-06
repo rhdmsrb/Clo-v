@@ -14,6 +14,8 @@ struct HomeFitCard: View {
     let viewerId: UUID
     let isLiked: Bool
     let isBookmarked: Bool
+    /// What the feed already knows about this post's votes; `.perCard` makes the card load it.
+    let voteSummary: FeedVoteSummaryState
     let isFollowing: Bool
     let showsFollow: Bool
     let onToggleFollow: (Bool) -> Void
@@ -43,7 +45,8 @@ struct HomeFitCard: View {
     private static let likeBurstDuration: Duration = .milliseconds(700)
     private static let likeBurstSize: CGFloat = 96
 
-    init(item: FeedItemDTO, viewerId: UUID, isLiked: Bool, isBookmarked: Bool, isFollowing: Bool,
+    init(item: FeedItemDTO, viewerId: UUID, isLiked: Bool, isBookmarked: Bool,
+         voteSummary: FeedVoteSummaryState = .perCard, isFollowing: Bool,
          showsFollow: Bool, onToggleFollow: @escaping (Bool) -> Void,
          onLike: @escaping (Bool) async throws -> Void, onBookmark: @escaping (Bool) async throws -> Void,
          onComment: @escaping () -> Void, onOpen: ((Int) -> Void)?,
@@ -53,6 +56,7 @@ struct HomeFitCard: View {
         self.viewerId = viewerId
         self.isLiked = isLiked
         self.isBookmarked = isBookmarked
+        self.voteSummary = voteSummary
         self.isFollowing = isFollowing
         self.showsFollow = showsFollow
         self.onToggleFollow = onToggleFollow
@@ -62,7 +66,8 @@ struct HomeFitCard: View {
         self.onOpen = onOpen
         self.onVoteChange = onVoteChange
         self.onPhotoDisplay = onPhotoDisplay
-        _model = StateObject(wrappedValue: ReelVoteModel(item: item, voterId: viewerId))
+        let ready: VoteSummary? = if case .loaded(let summary) = voteSummary { summary } else { nil }
+        _model = StateObject(wrappedValue: ReelVoteModel(item: item, voterId: viewerId, initialSummary: ready))
     }
 
     private var photoURLs: [URL] { PostCardContent.photoURLs(item.fitCheckPhotos) }
@@ -78,7 +83,14 @@ struct HomeFitCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(posterName)’s Fit-Check")
         .accessibilityIdentifier("feed-post-card")
-        .task { await model.loadSummary() }
+        // Re-runs when the feed's batch answers (.loading -> .loaded, or -> .perCard if it failed).
+        .task(id: voteSummary) {
+            switch voteSummary {
+            case .loaded(let summary): model.adopt(summary)
+            case .loading: break
+            case .perCard: if !model.summaryLoaded { await model.loadSummary() }
+            }
+        }
         .onChange(of: item.ownVote(voterId: viewerId)) { _, seeded in
             guard let seeded, seeded != model.myVote else { return }
             Task { await model.refreshSummary() }

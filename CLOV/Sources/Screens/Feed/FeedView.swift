@@ -15,6 +15,8 @@ struct FeedView: View {
     @State private var bookmarkedIDs: Set<UUID> = []
     /// Posts saved or unsaved in this session; a slower lookup must not override them.
     @State private var bookmarkEditedIDs: Set<UUID> = []
+    /// Vote summaries worked out per page, so cards do not each send requests. Absent = `.perCard`.
+    @State private var voteSummaries: [UUID: FeedVoteSummaryState] = [:]
     @State private var openedRoute: FitCheckRoute?
     @State private var followingIDs: Set<UUID> = []
     @State private var friendIDs: Set<UUID> = []
@@ -166,6 +168,7 @@ struct FeedView: View {
                         viewerId: appState.userId,
                         isLiked: likedIDs.contains(item.id),
                         isBookmarked: bookmarkedIDs.contains(item.id),
+                        voteSummary: voteSummaries[item.id] ?? .perCard,
                         isFollowing: followingIDs.contains(item.creatorId),
                         showsFollow: item.creatorId != appState.userId,
                         onToggleFollow: { follow in toggleFollow(item.creatorId, follow: follow) },
@@ -323,6 +326,8 @@ struct FeedView: View {
                 updateEngagement(from: page)
                 nextCursor = page.nextCursor
                 canLoadMore = page.nextCursor != nil
+                voteSummaries = [:]
+                prepareVoteSummaries(for: page.items, requestID: requestID)
                 setItems(page.items)
                 hasLoaded = true
                 Task { await loadBookmarkedState(for: page.items, requestID: requestID) }
@@ -344,6 +349,7 @@ struct FeedView: View {
             signalScores = scores
             followingIDs = graph.following
             friendIDs = graph.friends
+            voteSummaries = [:]
             nextCursor = nil
             nextOffset = page.fetchedCount
             canLoadMore = page.fetchedCount == Self.pageSize
@@ -382,6 +388,7 @@ struct FeedView: View {
                 answered.formUnion(page.answeredPosts)
                 signalScores.merge(page.scores) { _, newer in newer }
                 updateEngagement(from: page)
+                prepareVoteSummaries(for: fresh, requestID: requestID)
                 items.append(contentsOf: fresh)
                 visibleItems.append(contentsOf: rankedItems(fresh))
                 Task { await loadBookmarkedState(for: fresh, requestID: requestID) }
@@ -468,6 +475,40 @@ struct FeedView: View {
         }
     }
 
+    // MARK: - Vote summaries
+
+    /// For rows from the home feed RPC (which embeds the viewer's own vote): unvoted live posts
+    /// need no request, and the creator's and voted posts share one batch tally request.
+    /// Anything the batch cannot answer falls back to the card's own summary request.
+    private func prepareVoteSummaries(for page: [FeedItemDTO], requestID: UUID) {
+        var batch: [UUID: UUID?] = [:]
+        for item in page {
+            switch FeedVoteSummaries.need(for: item, viewerId: appState.userId, ownVotesKnown: true) {
+            case .known(let summary): voteSummaries[item.id] = .loaded(summary)
+            case .tally(let myVote):
+                voteSummaries[item.id] = .loading
+                batch[item.id] = myVote
+            case .perCard: voteSummaries[item.id] = .perCard
+            }
+        }
+        guard !batch.isEmpty else { return }
+        Task {
+            let tallies: [UUID: [LivePhotoTally]]?
+            do {
+                tallies = try await API.fetchVoteTallies(fitCheckIds: Array(batch.keys))
+            } catch {
+                Log.app.error("Batch vote tallies failed: \(error.localizedDescription)")
+                tallies = nil
+            }
+            // A newer load replaced the page and planned its own summaries.
+            guard loadID == requestID else { return }
+            for (id, myVote) in batch where voteSummaries[id] == .loading {
+                voteSummaries[id] = tallies.map { .loaded(FeedVoteSummaries.summary(rows: $0[id], myVote: myVote)) }
+                    ?? .perCard
+            }
+        }
+    }
+
     // MARK: - Saves
 
     /// Saves are best-effort like likes: if the lookup fails every post shows as not saved.
@@ -537,6 +578,7 @@ struct FeedView: View {
         }
         item.voteCount = total
         items[index] = item
+        voteSummaries[itemID] = .perCard
         if let index = visibleItems.firstIndex(where: { $0.id == itemID }) { visibleItems[index] = item }
     }
 
