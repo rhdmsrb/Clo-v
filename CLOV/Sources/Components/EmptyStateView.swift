@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Friendly empty / error state: gradient-tint circle with an animated SF Symbol,
+/// Friendly empty / error state: an optional gradient-tint circle with an animated SF Symbol,
 /// display title, muted body and an optional capsule call to action.
+/// Pass `icon: nil` for a text-only state.
 struct EmptyStateView: View {
-    let icon: String
+    var icon: String? = nil
     let title: String
     var message: String? = nil
     var actionTitle: String? = nil
@@ -19,7 +20,7 @@ struct EmptyStateView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            iconCircle
+            if let icon { iconCircle(icon) }
             Text(title)
                 .font(Theme.editorialFont(size: 28, relativeTo: .title2))
                 .foregroundStyle(Theme.ink)
@@ -45,12 +46,12 @@ struct EmptyStateView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)
         .task {
-            guard !reduceMotion else { return }
+            guard icon != nil, !reduceMotion else { return }
             bounceTrigger += 1
         }
     }
 
-    private var iconCircle: some View {
+    private func iconCircle(_ icon: String) -> some View {
         ZStack {
             Circle().fill(LinearGradient(
                 colors: [Theme.accentTint, Theme.muted],

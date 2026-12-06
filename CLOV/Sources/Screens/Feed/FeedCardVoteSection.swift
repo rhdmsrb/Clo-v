@@ -151,7 +151,7 @@ struct FeedCardVoteSection<Photos: View>: View {
     /// The pay-off for voting: how the viewer's pick compares with everyone else's
     /// ("You're with the majority · 64% agree"). Updates as the server totals arrive.
     private func insightLine(_ insight: String) -> some View {
-        Label(insight, systemImage: "sparkles")
+        Label(insight, systemImage: "person.2.fill")
             .font(Theme.font(.subheadline, weight: .semibold))
             .foregroundStyle(Theme.accentDeep)
             .fixedSize(horizontal: false, vertical: true)
