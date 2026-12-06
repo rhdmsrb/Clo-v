@@ -19,6 +19,9 @@ struct CommentThreadSheet: View {
     @State private var postError: String?
     @FocusState private var isInputFocused: Bool
     @State private var detent: PresentationDetent = .fraction(0.58)
+    /// The comment to scroll to once the list shows it (the viewer's newly posted one).
+    @State private var scrollTarget: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let maxLength = 280
     private static let fanPhotoWidth: CGFloat = 72
@@ -109,13 +112,23 @@ struct CommentThreadSheet: View {
                 .font(Theme.body).foregroundStyle(Theme.mutedForeground)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(comments) { commentRow($0) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(comments) { commentRow($0).id($0.id) }
+                    }
+                    .padding(16)
                 }
-                .padding(16)
+                .scrollDismissesKeyboard(.interactively)
+                // Comments read oldest first, so a new one lands at the bottom; bring it into view.
+                .onChange(of: scrollTarget) { _, target in
+                    guard let target else { return }
+                    withAnimation(Theme.animation(Theme.settle, reduceMotion: reduceMotion)) {
+                        proxy.scrollTo(target, anchor: .bottom)
+                    }
+                    scrollTarget = nil
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
         }
     }
 
@@ -198,7 +211,10 @@ struct CommentThreadSheet: View {
             draft = ""
             isInputFocused = false
             let updated = try? await API.fetchComments(fitCheckId: fitCheckId)
-            if let updated { comments = updated }
+            if let updated {
+                comments = updated
+                scrollTarget = updated.last?.id
+            }
             appState.contentDidChange()
             onPosted?(updated)
         } catch {

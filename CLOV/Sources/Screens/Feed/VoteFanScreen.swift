@@ -31,6 +31,8 @@ struct VoteFanScreen: View {
     @State private var commentsScrollRequest = 0
     @ScaledMetric(relativeTo: .body) private var backButtonSize: CGFloat = 34
     @ScaledMetric(relativeTo: .body) private var authorAvatarSize: CGFloat = 30
+    /// The viewer's just-posted comment, scrolled into view once the list shows it.
+    @State private var commentScrollTarget: UUID?
 
     private static let undoToastDuration: Duration = .seconds(5)
     private static let commentsAnchor = "voteFanCommentsAnchor"
@@ -75,7 +77,9 @@ struct VoteFanScreen: View {
                         voteStatus
                         infoLine
                         actionRow
-                        VoteFanCommentsPanel(model: commentsModel, photoId: model.currentPhoto?.id)
+                        VoteFanCommentsPanel(model: commentsModel, photoId: model.currentPhoto?.id,
+                                             lookPositions: Dictionary(model.photos.map { ($0.id, $0.position) },
+                                                                       uniquingKeysWith: { first, _ in first }))
                             .id(Self.commentsAnchor)
                     }
                     .padding(.horizontal, 16)
@@ -89,6 +93,12 @@ struct VoteFanScreen: View {
                 .overlay(alignment: .bottom) { undoToast.padding(.bottom, 80) }
             }
         }
+                // Comments read oldest first, so a new one lands at the bottom; bring it into view.
+                .onChange(of: commentScrollTarget) { _, target in
+                    guard let target else { return }
+                    withAnimation(reduceMotion ? nil : Theme.settle) { proxy.scrollTo(target, anchor: .bottom) }
+                    commentScrollTarget = nil
+                }
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -339,6 +349,7 @@ struct VoteFanScreen: View {
     }
 
     // MARK: Voting
+            commentScrollTarget = commentsModel.comments.last?.id
 
     private var photoIds: [UUID] { model.photos.map(\.id) }
 

@@ -410,18 +410,23 @@ enum API {
         return detail
     }
 
+    /// A Fit-Check's comments, oldest first, as every comment list shows them. The query takes
+    /// the newest `maxCommentsLoaded` (id breaks same-instant ties), so a busy post never drops
+    /// the latest comment, including one just posted; the result is then put oldest first.
     static func fetchComments(fitCheckId: UUID) async throws -> [CommentDTO] {
 #if DEBUG
-        if SampleData.isActive { return SampleData.comments(fitCheckId: fitCheckId) }
+        if SampleData.isActive { return CommentOrder.chronological(SampleData.comments(fitCheckId: fitCheckId)) }
 #endif
-        return try await client
+        let newestFirst: [CommentDTO] = try await client
             .from("fit_check_comments")
             .select("id, body, created_at, photo_id, profiles(nickname, avatar_url)")
             .eq("fit_check_id", value: fitCheckId)
             .order("created_at", ascending: false)
+            .order("id", ascending: false)
             .limit(maxCommentsLoaded)
             .execute()
             .value
+        return CommentOrder.chronological(newestFirst)
     }
 
     /// Newest comments loaded per Fit-Check, so a busy post can't return an unbounded list.

@@ -52,6 +52,8 @@ final class VoteFanCommentsModel: ObservableObject {
 struct VoteFanCommentsPanel: View {
     @ObservedObject var model: VoteFanCommentsModel
     let photoId: UUID?
+    /// Photo id → look position, to label comments left on a specific look ("Look 2").
+    var lookPositions: [UUID: Int] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -90,7 +92,11 @@ struct VoteFanCommentsPanel: View {
                 .frame(maxWidth: .infinity).padding(.vertical, 12)
         } else {
             LazyVStack(spacing: 8) {
-                ForEach(visible) { VoteFanCommentRow(comment: $0) }
+                ForEach(visible) { comment in
+                    VoteFanCommentRow(comment: comment,
+                                      lookPosition: comment.photoId.flatMap { lookPositions[$0] })
+                        .id(comment.id)
+                }
             }
         }
     }
@@ -98,12 +104,25 @@ struct VoteFanCommentsPanel: View {
 
 struct VoteFanCommentRow: View {
     let comment: CommentDTO
+    /// Set when the comment was left on one look; shown as a small "Look N" label.
+    var lookPosition: Int?
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             AvatarView(url: comment.profiles?.avatarUrl, nickname: comment.profiles?.nickname, size: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(comment.profiles?.nickname ?? "Someone").font(Theme.micro).foregroundStyle(Theme.ink)
+                HStack(spacing: 6) {
+                    Text(comment.profiles?.nickname ?? "Someone").font(Theme.micro).foregroundStyle(Theme.ink)
+                    if let lookPosition {
+                        Text(PostCardContent.voteButtonTitle(position: lookPosition))
+                            .font(Theme.micro)
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Theme.background, in: Capsule())
+                            .accessibilityLabel("on \(PostCardContent.voteButtonTitle(position: lookPosition))")
+                    }
+                }
                 Text(comment.body).font(Theme.bodyEmphasis).foregroundStyle(Theme.ink)
             }
             Spacer(minLength: 0)
