@@ -19,8 +19,9 @@ struct CommentThreadSheet: View {
     @State private var postError: String?
     @FocusState private var isInputFocused: Bool
     @State private var detent: PresentationDetent = .fraction(0.58)
-    /// The comment to scroll to once the list shows it (the viewer's newly posted one).
-    @State private var scrollTarget: UUID?
+    /// Bumped after the viewer posts; the thread scrolls to its end, where the new comment is.
+    @State private var scrollToEndRequest = 0
+    private static let threadEndAnchor = "commentThreadEnd"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let maxLength = 280
@@ -115,18 +116,17 @@ struct CommentThreadSheet: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 8) {
-                        ForEach(comments) { commentRow($0).id($0.id) }
+                        ForEach(comments) { commentRow($0) }
+                        Color.clear.frame(height: 1).id(Self.threadEndAnchor)
                     }
                     .padding(16)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 // Comments read oldest first, so a new one lands at the bottom; bring it into view.
-                .onChange(of: scrollTarget) { _, target in
-                    guard let target else { return }
+                .onChange(of: scrollToEndRequest) { _, _ in
                     withAnimation(Theme.animation(Theme.settle, reduceMotion: reduceMotion)) {
-                        proxy.scrollTo(target, anchor: .bottom)
+                        proxy.scrollTo(Self.threadEndAnchor, anchor: .bottom)
                     }
-                    scrollTarget = nil
                 }
             }
         }
@@ -213,7 +213,7 @@ struct CommentThreadSheet: View {
             let updated = try? await API.fetchComments(fitCheckId: fitCheckId)
             if let updated {
                 comments = updated
-                scrollTarget = updated.last?.id
+                scrollToEndRequest += 1
             }
             appState.contentDidChange()
             onPosted?(updated)

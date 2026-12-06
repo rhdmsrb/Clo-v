@@ -18,8 +18,8 @@ final class VoteFanUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Double-tapping a feed photo opens the photo-fan vote screen; Back returns to the feed.
-    func testDoubleTappingFeedPhotoOpensThePhotoFan() {
+    /// Tapping a feed photo opens the photo-fan vote screen; Back returns to the feed.
+    func testTappingFeedPhotoOpensThePhotoFan() {
         let app = openMayasVoteScreen()
         XCTAssertTrue(app.descendants(matching: .any)["voteFan"].waitForExistence(timeout: 5), "photo fan missing")
         XCTAssertFalse(app.buttons["feedTab"].isHittable, "floating tab bar should be hidden on the vote screen")
@@ -29,7 +29,7 @@ final class VoteFanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["feedTab"].waitForExistence(timeout: 5))
     }
 
-    /// The black Vote pill on the photo votes without leaving the feed, then Undo brings it back.
+    /// The Vote button under the photo votes without leaving the feed, then Undo brings it back.
     func testVotePillVotesWithoutLeavingFeed() {
         let app = XCUIApplication()
         app.launchArguments = [Self.sampleDataArgument]
@@ -50,28 +50,31 @@ final class VoteFanUITests: XCTestCase {
         XCTAssertTrue(vote.isEnabled)
     }
 
-    /// After voting, the HUD block reads out the picked look and its share, and the Undo
-    /// button beside it takes the vote back so the viewer can re-pick.
+    /// After voting, the result line under the photo reads out the picked look and its share,
+    /// and the Undo beside it takes the vote back so the viewer can re-pick.
     func testVotedBlockShowsTheShareAndUndoTakesTheVoteBack() {
         let app = XCUIApplication()
         app.launchArguments = [Self.sampleDataArgument]
         app.launch()
-        let vote = app.buttons["feed-vote-hero"].firstMatch
+        // Scoped to one post: other sample posts (already voted, ended) show their own results.
+        let card = mayasCard(in: app)
+        let vote = card.buttons["feed-vote-hero"]
         XCTAssertTrue(vote.waitForExistence(timeout: 15))
         bringIntoOpenArea(vote, in: app)
         vote.tap()
-        let results = app.descendants(matching: .any)["feed-vote-results"].firstMatch
+        let results = card.descendants(matching: .any)["feed-vote-results"].firstMatch
         XCTAssertTrue(results.waitForExistence(timeout: 5), "results did not appear after voting")
-        let voted = app.descendants(matching: .any)["feed-vote-hero"].firstMatch
-        XCTAssertTrue(voted.label.hasPrefix("Voted for"), "the block should read out the pick: \(voted.label)")
-        XCTAssertTrue(voted.label.contains("percent"), "the block should give the look's share: \(voted.label)")
+        XCTAssertTrue(results.label.hasPrefix("You voted"), "the line should read out the pick: \(results.label)")
+        XCTAssertTrue(results.label.contains("percent"), "the line should give the look's share: \(results.label)")
+        XCTAssertFalse(vote.exists, "the Vote button stayed after voting")
 
-        let undo = app.buttons["feed-vote-undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo beside the voted block")
+        let undo = card.buttons["feed-vote-undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo beside the result line")
         bringIntoOpenArea(undo, in: app)
         undo.tap()
         XCTAssertTrue(results.waitForNonExistence(timeout: 5), "the results stayed after Undo")
-        XCTAssertTrue(app.buttons["feed-vote-hero"].firstMatch.label.hasPrefix("Vote for"))
+        XCTAssertTrue(vote.waitForExistence(timeout: 5), "the Vote button did not return after Undo")
+        XCTAssertTrue(vote.label.hasPrefix("Vote for"))
     }
 
     func testQuickPostRequiresAnAudienceChoice() {
@@ -227,7 +230,7 @@ final class VoteFanUITests: XCTestCase {
         XCTAssertTrue(carousel.waitForExistence(timeout: 5), "no photo carousel on the card")
         let hint = card.descendants(matching: .any)["feed-vote-hint"]
         XCTAssertTrue(hint.waitForExistence(timeout: 5), "no vote hint on the card")
-        XCTAssertTrue(card.buttons["feed-vote-hero"].exists, "the Vote pill should hang off the photo")
+        XCTAssertTrue(card.buttons["feed-vote-hero"].exists, "no Vote button under the photo")
         let results = card.descendants(matching: .any)["feed-vote-results"]
         XCTAssertFalse(results.exists, "results must stay hidden until the viewer votes")
         bringIntoOpenArea(carousel, in: app)
@@ -238,7 +241,7 @@ final class VoteFanUITests: XCTestCase {
         XCTAssertTrue(results.waitForExistence(timeout: 5), "results did not appear after holding the photo")
         XCTAssertFalse(app.descendants(matching: .any)["voteFanScreen"].exists, "a hold must vote, not open the vote screen")
         let ownPick = card.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS 'your vote'")).firstMatch
+            .matching(NSPredicate(format: "label BEGINSWITH 'You voted'")).firstMatch
         XCTAssertTrue(ownPick.waitForExistence(timeout: 5), "the results should mark the viewer's pick")
         XCTAssertTrue(hint.waitForNonExistence(timeout: 5), "the vote hint stayed after voting")
         attach(app, name: "feed-card-voted")
@@ -313,6 +316,73 @@ final class VoteFanUITests: XCTestCase {
         }
     }
 
+    /// Instagram's double tap: it likes the post (the total goes up by one) and does not open
+    /// the vote screen.
+    func testDoubleTappingFeedPhotoLikesWithoutOpeningVoting() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.sampleDataArgument]
+        app.launch()
+        let card = mayasCard(in: app)
+        let likeButton = card.buttons["feed-like-button"]
+        XCTAssertTrue(likeButton.waitForExistence(timeout: 5), "no Like button under the photo")
+        XCTAssertEqual(likeButton.value as? String, "Not liked")
+        let likes = card.staticTexts["feed-like-count"]
+        XCTAssertTrue(likes.waitForExistence(timeout: 5), "no like total under the photo")
+        let before = try XCTUnwrap(Self.leadingNumber(likes.label), "no number in \(likes.label)")
+
+        let carousel = card.descendants(matching: .any)["feed-photo-carousel"].firstMatch
+        bringIntoOpenArea(carousel, in: app)
+        carousel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+
+        let liked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Liked'"), object: likeButton)
+        XCTAssertEqual(XCTWaiter().wait(for: [liked], timeout: 5), .completed, "a double tap did not like the post")
+        let counted = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label BEGINSWITH %@", "\(before + 1)"), object: likes)
+        XCTAssertEqual(XCTWaiter().wait(for: [counted], timeout: 5), .completed, "the like total did not go up: \(likes.label)")
+        XCTAssertFalse(app.descendants(matching: .any)["voteFanScreen"].exists, "a double tap must like, not open voting")
+        attach(app, name: "feed-double-tap-liked")
+    }
+
+    /// Nothing sits on the feed photo: the timer and title are above it, the vote line below it.
+    func testNothingCoversTheFeedPhoto() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.sampleDataArgument]
+        app.launch()
+        let card = mayasCard(in: app)
+        let carousel = card.descendants(matching: .any)["feed-photo-carousel"].firstMatch
+        bringIntoOpenArea(carousel, in: app)
+        let photo = carousel.frame
+        let countdown = card.descendants(matching: .any)["countdown-badge"].firstMatch
+        let title = card.staticTexts["fitcard-title"]
+        let vote = card.buttons["feed-vote-hero"]
+        XCTAssertTrue(countdown.waitForExistence(timeout: 5), "no timer on the post")
+        XCTAssertTrue(title.exists, "no prompt on the post")
+        XCTAssertTrue(vote.waitForExistence(timeout: 5), "no Vote button on the post")
+        XCTAssertLessThanOrEqual(countdown.frame.maxY, photo.minY + 1, "the timer should sit above the photo")
+        XCTAssertLessThanOrEqual(title.frame.maxY, photo.minY + 1, "the prompt should sit above the photo")
+        XCTAssertGreaterThanOrEqual(vote.frame.minY, photo.maxY - 1, "the Vote button should sit below the photo")
+
+        vote.tap()
+        let results = card.descendants(matching: .any)["feed-vote-results"].firstMatch
+        XCTAssertTrue(results.waitForExistence(timeout: 5), "results did not appear after voting")
+        XCTAssertGreaterThanOrEqual(results.frame.minY, carousel.frame.maxY - 1, "results should sit below the photo")
+        attach(app, name: "feed-nothing-on-photo")
+    }
+
+    private static func leadingNumber(_ text: String) -> Int? {
+        Int(text.prefix { $0.isNumber || $0 == "," }.filter(\.isNumber))
+    }
+
+    private func mayasCard(in app: XCUIApplication) -> XCUIElement {
+        XCTAssertTrue(app.descendants(matching: .any)["feed-post-card"].firstMatch.waitForExistence(timeout: 15), "feed never appeared")
+        let card = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == 'feed-post-card' AND label BEGINSWITH 'maya'")).firstMatch
+        var attempts = 0
+        while !card.exists && attempts < 6 { app.swipeUp(); attempts += 1 }
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "maya's post not found")
+        return card
+    }
+
     private func openMayasVoteScreen(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [Self.sampleDataArgument] + arguments
@@ -326,12 +396,12 @@ final class VoteFanUITests: XCTestCase {
         let carousel = card.descendants(matching: .any)["feed-photo-carousel"].firstMatch
         XCTAssertTrue(carousel.waitForExistence(timeout: 5), "no feed carousel on maya's post")
         bringIntoOpenArea(carousel, in: app)
-        // A double tap opens the vote screen. One that lands while the carousel is
+        // A tap opens the vote screen (a double tap likes). One that lands while the carousel is
         // auto-advancing only stops the animation, so retry rather than depend on the timing.
         let screen = app.descendants(matching: .any)["voteFanScreen"]
         var taps = 0
         while !screen.exists && taps < 3 {
-            carousel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+            carousel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             _ = screen.waitForExistence(timeout: 4)
             taps += 1
         }

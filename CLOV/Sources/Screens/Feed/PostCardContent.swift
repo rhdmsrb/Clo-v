@@ -99,6 +99,44 @@ enum PostCardContent {
         return updated
     }
 
+    // MARK: Feed post text lines
+
+    /// The vote prompt shown under the author's name; nil when the post has none.
+    static func subtitle(votePrompt: String?) -> String? {
+        let trimmed = votePrompt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Lead words of the result line for the look on screen: "You voted Look 2", "Look 1 won",
+    /// "Voting ended · Look 4", "Your Fit-Check · Look 2" or just "Look 3".
+    static func voteLineLead(position: Int, isMine: Bool, isLeading: Bool, isEnded: Bool, isCreator: Bool) -> String {
+        let look = voteButtonTitle(position: position)
+        if isMine { return "You voted \(look)" }
+        if isEnded { return isLeading ? "\(look) won" : "Voting ended · \(look)" }
+        if isCreator { return "Your Fit-Check · \(look)" }
+        return look
+    }
+
+    /// "1 vote", "31 votes".
+    static func voteCountText(_ total: Int) -> String { total == 1 ? "1 vote" : "\(total) votes" }
+
+    /// "View 1 comment", "View all 12 comments"; nil when there are none.
+    static func commentsLinkText(_ count: Int) -> String? {
+        switch count {
+        case ..<1: return nil
+        case 1: return "View 1 comment"
+        default: return "View all \(count) comments"
+        }
+    }
+
+    /// "Date night · #minimal #monochrome": the occasion, then up to four tags; nil when empty.
+    static func tagsLine(occasion: String?, tags: [String]?) -> String? {
+        let occasion = occasion?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let tagText = displayTags(tags).joined(separator: " ")
+        let parts = [occasion, tagText].filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     /// Label on a card's vote button: "Look 2".
     static func voteButtonTitle(position: Int) -> String { "Look \(position)" }
 

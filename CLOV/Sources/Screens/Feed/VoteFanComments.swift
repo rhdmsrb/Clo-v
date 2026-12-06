@@ -95,7 +95,6 @@ struct VoteFanCommentsPanel: View {
                 ForEach(visible) { comment in
                     VoteFanCommentRow(comment: comment,
                                       lookPosition: comment.photoId.flatMap { lookPositions[$0] })
-                        .id(comment.id)
                 }
             }
         }

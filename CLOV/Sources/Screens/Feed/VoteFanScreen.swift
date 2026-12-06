@@ -13,6 +13,8 @@ struct VoteFanScreen: View {
     let onVoteChange: ((UUID?, Int) -> Void)?
     /// Reports a like or unlike the server confirmed, so the feed card shows it on return.
     let onLikeChange: ((Bool) -> Void)?
+    /// Reports a save or unsave the server confirmed, so the feed card's bookmark matches.
+    let onBookmarkChange: ((Bool) -> Void)?
 
     @EnvironmentObject private var appState: AppState
     @Environment(\.dismiss) private var dismiss
@@ -31,8 +33,8 @@ struct VoteFanScreen: View {
     @FocusState private var isInputFocused: Bool
     /// Bumped by the comment button; the scroll view jumps to the comments panel.
     @State private var commentsScrollRequest = 0
-    /// The viewer's just-posted comment, scrolled into view once the list shows it.
-    @State private var commentScrollTarget: UUID?
+    /// Bumped after the viewer posts; scrolls to the end of the comments panel, where it lands.
+    @State private var commentsEndScrollRequest = 0
     @ScaledMetric(relativeTo: .body) private var backButtonSize: CGFloat = 34
     @ScaledMetric(relativeTo: .body) private var authorAvatarSize: CGFloat = 30
 
@@ -42,10 +44,12 @@ struct VoteFanScreen: View {
     private static let maxAuthorAvatarSize: CGFloat = 44
 
     init(item: FeedItemDTO, voterId: UUID, isFollowing: Bool, initialPhotoIndex: Int? = nil,
+         initialIsLiked: Bool = false,
          onToggleFollow: @escaping (Bool) -> Void,
          onEvent: @escaping (String) -> Void, onImpression: @escaping () -> Void,
          onVoteChange: ((UUID?, Int) -> Void)? = nil,
-         onLikeChange: ((Bool) -> Void)? = nil) {
+         onLikeChange: ((Bool) -> Void)? = nil,
+         onBookmarkChange: ((Bool) -> Void)? = nil) {
         self.item = item
         self.voterId = voterId
         self.isFollowing = isFollowing
@@ -54,9 +58,12 @@ struct VoteFanScreen: View {
         self.onImpression = onImpression
         self.onVoteChange = onVoteChange
         self.onLikeChange = onLikeChange
+        self.onBookmarkChange = onBookmarkChange
         _model = StateObject(wrappedValue: ReelVoteModel(item: item, voterId: voterId, initialLook: initialPhotoIndex))
         _commentsModel = StateObject(wrappedValue: VoteFanCommentsModel(fitCheckId: item.id))
         _likeCount = State(initialValue: item.likeCount)
+        // Seeded from the feed so a tap before the lookup returns can't double-count a like.
+        _isLiked = State(initialValue: initialIsLiked)
     }
 
     private var nickname: String { item.profiles?.nickname ?? "Someone" }
@@ -94,10 +101,10 @@ struct VoteFanScreen: View {
                     withAnimation(reduceMotion ? nil : Theme.settle) { proxy.scrollTo(Self.commentsAnchor, anchor: .top) }
                 }
                 // Comments read oldest first, so a new one lands at the bottom; bring it into view.
-                .onChange(of: commentScrollTarget) { _, target in
-                    guard let target else { return }
-                    withAnimation(reduceMotion ? nil : Theme.settle) { proxy.scrollTo(target, anchor: .bottom) }
-                    commentScrollTarget = nil
+                .onChange(of: commentsEndScrollRequest) { _, _ in
+                    withAnimation(reduceMotion ? nil : Theme.settle) {
+                        proxy.scrollTo(Self.commentsAnchor, anchor: .bottom)
+                    }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { commentInput }
                 .overlay(alignment: .bottom) { undoToast.padding(.bottom, 80) }
@@ -301,6 +308,7 @@ struct VoteFanScreen: View {
             BookmarkButton(isBookmarked: isBookmarked) { wantsSave in
                 if wantsSave { try await API.bookmarkFitCheck(id: item.id, userId: voterId) }
                 else { try await API.unbookmarkFitCheck(id: item.id, userId: voterId) }
+                onBookmarkChange?(wantsSave)
             }
             ShareLinkButton(fitCheckId: item.id, summary: title)
                 .simultaneousGesture(TapGesture().onEnded { onEvent("share") })
@@ -349,7 +357,7 @@ struct VoteFanScreen: View {
             guard posted else { return }
             draft = ""
             isInputFocused = false
-            commentScrollTarget = commentsModel.comments.last?.id
+            commentsEndScrollRequest += 1
             appState.contentDidChange()
         }
     }
