@@ -1,23 +1,26 @@
 import SwiftUI
 
-/// Feed post in the editorial hero style: a full-bleed photo with nearly square corners
-/// (auto-rotating; hold for two seconds to vote for the look on screen, double-tap to open
-/// the voting screen), a row hanging off its
-/// bottom edge (Like and Comment in small outlined boxes, a black HUD-style Vote block with a
-/// gauge, and Undo beside it once voted), then the
-/// author, look thumbnails, the results once revealed, and the caption. Voting goes
-/// through `ReelVoteModel`, so the optimistic update, rollback and resync match the rest
-/// of the app.
+/// Feed post laid out like an Instagram post, with nothing drawn over the photo:
+/// - top: avatar, name and Follow, the vote prompt, the time left and the "…" menu;
+/// - middle: the photo carousel, full width (auto-rotating until the first touch). Tap opens
+///   the vote screen, double-tap likes, holding for two seconds votes for the look on screen;
+/// - bottom: Like, Comment, Send, page dots and Save, then the like total, the vote line
+///   (a Vote button before voting, the look's share after), the look thumbnails, the caption,
+///   occasion and tags, the comment link and when it was posted.
+/// Voting goes through `ReelVoteModel`, so the optimistic update, rollback and resync match the
+/// rest of the app, and results stay hidden until the viewer votes (or made the post, or it ended).
 struct HomeFitCard: View {
     let item: FeedItemDTO
     let viewerId: UUID
     let isLiked: Bool
+    let isBookmarked: Bool
     let isFollowing: Bool
     let showsFollow: Bool
     let onToggleFollow: (Bool) -> Void
     let onLike: (Bool) async throws -> Void
+    let onBookmark: (Bool) async throws -> Void
     let onComment: () -> Void
-    /// Opens the full-screen vote screen on a look (a double tap on the photo); `nil` while that screen is hidden.
+    /// Opens the full-screen vote screen on a look (a tap on the photo); `nil` while that screen is hidden.
     let onOpen: ((Int) -> Void)?
     /// The viewer's vote (`nil` after an undo) and the new total, once the server confirmed it.
     let onVoteChange: (UUID?, Int) -> Void
@@ -28,27 +31,33 @@ struct HomeFitCard: View {
     @StateObject private var model: ReelVoteModel
     @State private var photoIndex = 0
     @State private var isHoldingToVote = false
-    /// 0...1 while a finger holds the photo; drives the Vote block's gauge.
+    /// 0...1 while a finger holds the photo; fills the Vote button.
     @State private var holdProgress: Double = 0
-    @ScaledMetric(relativeTo: .body) private var heroRowHeight: CGFloat = 52
-    @ScaledMetric(relativeTo: .body) private var smallPillHeight: CGFloat = 40
-    /// Dots sit 10pt above the carousel's foot and are about 19pt tall.
-    private static let hiddenDotsInset: CGFloat = 32
+    @State private var showsLikeBurst = false
+    @State private var likeBurstID = 0
+
     /// Seconds a finger must stay on the photo to vote, long enough that a scroll or a tap never votes.
     static let holdToVoteSeconds: TimeInterval = 2
+    static let photoAspectRatio: CGFloat = 4.0 / 5.0
+    private static let sidePadding = Spacing.pageGutter
+    private static let likeBurstDuration: Duration = .milliseconds(700)
+    private static let likeBurstSize: CGFloat = 96
 
-    init(item: FeedItemDTO, viewerId: UUID, isLiked: Bool, isFollowing: Bool, showsFollow: Bool,
-         onToggleFollow: @escaping (Bool) -> Void, onLike: @escaping (Bool) async throws -> Void,
+    init(item: FeedItemDTO, viewerId: UUID, isLiked: Bool, isBookmarked: Bool, isFollowing: Bool,
+         showsFollow: Bool, onToggleFollow: @escaping (Bool) -> Void,
+         onLike: @escaping (Bool) async throws -> Void, onBookmark: @escaping (Bool) async throws -> Void,
          onComment: @escaping () -> Void, onOpen: ((Int) -> Void)?,
          onVoteChange: @escaping (UUID?, Int) -> Void,
          onPhotoDisplay: (() -> Void)? = nil) {
         self.item = item
         self.viewerId = viewerId
         self.isLiked = isLiked
+        self.isBookmarked = isBookmarked
         self.isFollowing = isFollowing
         self.showsFollow = showsFollow
         self.onToggleFollow = onToggleFollow
         self.onLike = onLike
+        self.onBookmark = onBookmark
         self.onComment = onComment
         self.onOpen = onOpen
         self.onVoteChange = onVoteChange
@@ -62,33 +71,9 @@ struct HomeFitCard: View {
     private var shownPhoto: FitCheckPhoto? { PostCardContent.photo(at: photoIndex, in: model.photos) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.m) {
-            TimelineView(.expiry(item.expiresAt)) { _ in
-                hero(expired: isExpired(item.expiresAt))
-            }
-            .accessibilitySortPriority(1)
-            VStack(alignment: .leading, spacing: Spacing.sm) {
-                // The photo is for press-and-hold voting, so the long-press menu lives on the
-                // author row; it reads first so VoiceOver meets the author before the photo.
-                HomeFitCardActions(item: item, title: title, posterName: posterName, viewerId: viewerId,
-                                   isFollowing: isFollowing,
-                                   onToggleFollow: showsFollow ? onToggleFollow : nil)
-                    .fitCheckContextMenu(fitCheckId: item.id, creatorId: item.creatorId, posterName: posterName,
-                                         viewerId: viewerId, isFollowing: isFollowing,
-                                         onToggleFollow: showsFollow ? onToggleFollow : nil)
-                    .accessibilitySortPriority(2)
-                if photoURLs.count > 1 {
-                    ThumbnailStrip(urls: photoURLs, selectedIndex: $photoIndex)
-                }
-                voteStatus
-                if let caption = item.caption?.trimmingCharacters(in: .whitespacesAndNewlines), !caption.isEmpty {
-                    Text(caption)
-                        .font(Theme.font(.subheadline))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(2)
-                }
-                StyleTagRow(tags: PostCardContent.displayTags(item.tags, limit: 3))
-            }
+        // Re-renders when the post expires, so the timer, voting and results switch together.
+        TimelineView(.expiry(item.expiresAt)) { _ in
+            content(expired: isExpired(item.expiresAt))
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(posterName)’s Fit-Check")
@@ -100,200 +85,154 @@ struct HomeFitCard: View {
         }
     }
 
-    // MARK: Hero photo
-
-    private func hero(expired: Bool) -> some View {
+    private func content(expired: Bool) -> some View {
         let canVote = model.canVote && !expired
-        let content = FitCardContent(item: item, photoIndex: photoIndex, revealsVotes: model.isResultsRevealed)
-        return FitCard(content: content, captionBottomInset: heroRowHeight / 2 + Spacing.l) {
-            PhotoCarousel(urls: photoURLs, currentIndex: $photoIndex,
-                          autoAdvance: !expired && !isHoldingToVote && model.myVote == nil,
-                          contentMode: .fill, accessibilityIdentifier: "feed-photo-carousel",
-                          onDoubleTap: onOpen.map { open in { open(photoIndex) } },
-                          prioritizesSelectedPhoto: true, onPhotoDisplay: onPhotoDisplay)
-                // The carousel draws page dots at its foot; run it past the clipped edge so the
-                // dots stay hidden behind the hanging row. The thumbnails show the position.
-                .padding(.bottom, -Self.hiddenDotsInset)
-                // On the carousel itself, beside its own gestures, so a hold always reaches it.
-                .holdToVote(isEnabled: canVote, isPressing: $isHoldingToVote, progress: $holdProgress,
-                            duration: Self.holdToVoteSeconds) {
-                    castVoteForShownPhoto()
-                }
-        }
-        .overlay { if expired { endedOverlay } }
-        // Once revealed, a small tag in the top-left corner (opposite the countdown) gives the
-        // shown look's share, so the outfit itself stays uncovered.
-        .overlay(alignment: .topLeading) {
-            if model.isResultsRevealed {
-                resultBadge
-                    .transition(resultTransition)
-                    .padding(Spacing.sm)
+        return VStack(alignment: .leading, spacing: Spacing.s) {
+            // The photo is for press-and-hold voting, so the long-press menu lives on the header.
+            HomeFitCardHeader(item: item, posterName: posterName, viewerId: viewerId, isFollowing: isFollowing,
+                              onToggleFollow: showsFollow ? onToggleFollow : nil)
+                .padding(.horizontal, Self.sidePadding)
+                .fitCheckContextMenu(fitCheckId: item.id, creatorId: item.creatorId, posterName: posterName,
+                                     viewerId: viewerId, isFollowing: isFollowing,
+                                     onToggleFollow: showsFollow ? onToggleFollow : nil)
+                .accessibilitySortPriority(3)
+            photo(canVote: canVote, expired: expired)
+                .accessibilitySortPriority(2)
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                HomeFitCardActionRow(item: item, title: title, isLiked: isLiked, isBookmarked: isBookmarked,
+                                     photoCount: photoURLs.count, photoIndex: photoIndex,
+                                     onLike: onLike, onComment: onComment, onBookmark: onBookmark)
+                    .padding(.horizontal, Spacing.xs)
+                details(canVote: canVote)
+                    .padding(.horizontal, Self.sidePadding)
             }
+            .accessibilitySortPriority(1)
         }
-        .animation(Theme.animation(Self.resultSpring, reduceMotion: reduceMotion), value: model.isResultsRevealed)
-        // The action row hangs half off the photo's bottom edge.
-        .overlay(alignment: .bottom) {
-            heroRow(canVote: canVote)
-                .padding(.horizontal, Spacing.sm)
-                .offset(y: heroRowHeight / 2)
-        }
-        .padding(.bottom, heroRowHeight / 2)
-    }
-
-    private func heroRow(canVote: Bool) -> some View {
-        HStack(spacing: Spacing.xs) {
-            Spacer(minLength: 0)
-            LikeButton(isLiked: isLiked, count: PostCardContent.displayLikeCount(item.likeCount),
-                       accessibilityIdentifier: "feed-like-button", perform: onLike)
-                .modifier(HudIconBox(height: smallPillHeight))
-            Button(action: onComment) {
-                HStack(spacing: Spacing.xs) {
-                    Image(systemName: "bubble.left")
-                    if let count = PostCardContent.displayLikeCount(item.fitCheckComments.count) {
-                        Text("\(count)").font(Theme.font(.footnote, weight: .semibold)).monospacedDigit()
-                    }
-                }
-                .foregroundStyle(Color.black)
-                .frame(minWidth: Theme.minTapSize, minHeight: Theme.minTapSize)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(InstantPressStyle())
-            .modifier(HudIconBox(height: smallPillHeight))
-            .accessibilityLabel("Comments")
-            .accessibilityValue(item.fitCheckComments.isEmpty ? "" : "\(item.fitCheckComments.count)")
-            .accessibilityIdentifier("feed-comment-button")
-            voteBlock(canVote: canVote)
-            if model.canRetract {
-                HudUndoButton(height: heroRowHeight, action: undo)
-            }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-
-    /// Before a vote: a button that votes for the look on screen, its gauge following a hold.
-    /// After: a read-out of the picked look and its share of the votes; Undo sits beside it.
-    @ViewBuilder
-    private func voteBlock(canVote: Bool) -> some View {
-        if let gaugePhoto = resultPhoto {
-            HudVoteBlock(title: voteBlockTitle, detail: HudStyle.lookCode(position: gaugePhoto.position),
-                         fraction: Double(model.percent(for: gaugePhoto.id)) / 100,
-                         isVoted: model.myVote != nil, minHeight: heroRowHeight)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(resultAccessibilityLabel(for: gaugePhoto))
-                .accessibilityIdentifier("feed-vote-hero")
-        } else {
-            Button(action: castVoteForShownPhoto) {
-                HudVoteBlock(title: voteBlockTitle,
-                             detail: shownPhoto.map { "→ " + HudStyle.lookCode(position: $0.position) },
-                             fraction: holdProgress, isVoted: false, minHeight: heroRowHeight,
-                             isTracking: isHoldingToVote)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(InstantPressStyle())
-            .disabled(!canVote)
-            .accessibilityLabel(canVote ? "Vote for \(shownLookTitle)" : voteBlockTitle)
-            .accessibilityIdentifier("feed-vote-hero")
+        // The live summary withheld the tally from a viewer who had not voted; once the post
+        // ends everyone may see it, so fetch the closed results instead of showing 0% per look.
+        .onChange(of: expired) { _, hasEnded in
+            guard hasEnded else { return }
+            Task { await model.refreshSummary() }
         }
     }
 
-    /// The look the gauge reports once results are revealed: the viewer's pick, else
-    /// (creator, ended) the look on screen. `nil` before results, while the gauge tracks a hold.
-    private var resultPhoto: FitCheckPhoto? {
-        guard model.isResultsRevealed else { return nil }
-        if let myVote = model.myVote, let picked = model.photos.first(where: { $0.id == myVote }) {
-            return picked
-        }
-        return shownPhoto
-    }
+    // MARK: Photo
 
-    private var shownLookTitle: String {
-        shownPhoto.map { PostCardContent.voteButtonTitle(position: $0.position) } ?? "this look"
-    }
-
-    private func resultAccessibilityLabel(for photo: FitCheckPhoto) -> String {
-        let look = PostCardContent.voteButtonTitle(position: photo.position)
-        let share = "\(model.percent(for: photo.id)) percent"
-        return model.myVote != nil ? "Voted for \(look), \(share)" : "\(voteBlockTitle), \(look), \(share)"
-    }
-
-    private var voteBlockTitle: String {
-        if model.myVote != nil { return "✓ VOTED" }
-        if model.isEnded { return "ENDED" }
-        if model.isCreator { return "YOUR POST" }
-        return "VOTE"
-    }
-
-    private var endedOverlay: some View {
-        RoundedRectangle(cornerRadius: Radius.hero, style: .continuous)
-            .fill(.black.opacity(0.45))
+    private func photo(canVote: Bool, expired: Bool) -> some View {
+        Color.clear
+            .aspectRatio(Self.photoAspectRatio, contentMode: .fit)
             .overlay {
-                Label("Voting ended", systemImage: "checkmark.seal")
-                    .font(Theme.headline)
-                    .foregroundStyle(.white)
+                PhotoCarousel(urls: photoURLs, currentIndex: $photoIndex,
+                              autoAdvance: !expired && !isHoldingToVote && model.myVote == nil,
+                              contentMode: .fill, accessibilityIdentifier: "feed-photo-carousel",
+                              onTap: onOpen.map { open in { open(photoIndex) } },
+                              onDoubleTap: likeFromDoubleTap,
+                              prioritizesSelectedPhoto: true, onPhotoDisplay: onPhotoDisplay,
+                              showsPageDots: false, tapActionName: "Open voting", doubleTapActionName: "Like")
+                    // On the carousel itself, beside its own gestures, so a hold always reaches it.
+                    .holdToVote(isEnabled: canVote, isPressing: $isHoldingToVote, progress: $holdProgress,
+                                duration: Self.holdToVoteSeconds) {
+                        castVoteForShownPhoto()
+                    }
             }
-            .allowsHitTesting(false)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Voting ended")
+            .clipped()
+            // Only the brief double-tap heart crosses the photo; nothing stays on it.
+            .overlay {
+                if showsLikeBurst {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: Self.likeBurstSize))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 
-    // MARK: Result on the photo
+    // MARK: Text under the photo
 
-    private static let resultSpring = Animation.spring(response: 0.42, dampingFraction: 0.68)
-
-    private var resultTransition: AnyTransition {
-        reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .topLeading).combined(with: .opacity)
-    }
-
-    /// The shown look's share ("48%") as a tag matching the countdown. It follows the
-    /// thumbnails and swipes; the Vote block already names the viewer's pick, so the tag
-    /// carries only the number. VoiceOver still hears the pick and the leader.
-    @ViewBuilder
-    private var resultBadge: some View {
-        if let photo = shownPhoto {
-            let percent = model.percent(for: photo.id)
-            let isMine = model.myVote == photo.id
-            let isLeading = isLeadingPhoto(photo.id)
-            let title = PostCardContent.voteButtonTitle(position: photo.position)
-            Text("\(percent)%")
-                .monospacedDigit()
-                .contentTransition(.numericText(value: Double(percent)))
-                .photoTagStyle()
-                .motionSafeAnimation(Theme.snap, value: photo.id)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .allowsHitTesting(false)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(title), \(percent) percent\(isMine ? ", your vote" : "")\(isLeading ? ", leading" : "")")
-                .accessibilityIdentifier("feed-vote-results")
+    private func details(canVote: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            if let likes = PostCardContent.likesText(item.likeCount) {
+                Text(likes)
+                    .font(Theme.font(.subheadline, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier("feed-like-count")
+            }
+            voteLine(canVote: canVote)
+            if photoURLs.count > 1 {
+                ThumbnailStrip(urls: photoURLs, selectedIndex: $photoIndex)
+            }
+            captionLine
+            if let tags = PostCardContent.tagsLine(occasion: item.occasion, tags: item.tags) {
+                Text(tags)
+                    .font(Theme.font(.subheadline))
+                    .foregroundStyle(Theme.accentDeep)
+                    .lineLimit(2)
+                    .accessibilityIdentifier("feed-post-tags")
+            }
+            if let link = PostCardContent.commentsLinkText(item.commentCount) {
+                Button(link, action: onComment)
+                    .font(Theme.font(.subheadline))
+                    .foregroundStyle(Theme.mutedForeground)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("feed-view-comments")
+            }
+            Text(item.createdAt, format: .relative(presentation: .named))
+                .font(Theme.font(.caption2))
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.mutedForeground)
+                .accessibilityIdentifier("feed-post-time")
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
-    /// True for the look (or looks, on a tie) with the most votes, once anyone has voted.
-    private func isLeadingPhoto(_ id: UUID) -> Bool {
-        let top = model.counts.values.max() ?? 0
-        return top > 0 && (model.counts[id] ?? 0) == top
+    @ViewBuilder
+    private var captionLine: some View {
+        if let caption = item.caption?.trimmingCharacters(in: .whitespacesAndNewlines), !caption.isEmpty {
+            (Text(posterName).fontWeight(.semibold) + Text(" ") + Text(caption))
+                .font(Theme.font(.subheadline))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(2)
+        }
     }
 
     // MARK: Voting
 
-    /// Before voting: a hint (the thumbnails pick the look, Vote casts it). After voting the
-    /// share sits on the photo, and the total, the insight line and Undo sit here.
-    @ViewBuilder
-    private var voteStatus: some View {
-        VStack(alignment: .leading, spacing: Spacing.s) {
-            if model.isResultsRevealed {
-                HStack {
-                    Text(footerText)
-                        .font(Theme.caption)
-                        .foregroundStyle(Theme.mutedForeground)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("feed-vote-insight")
-                    Spacer(minLength: 0)
+    /// Before a vote: a Vote button (filled by a hold on the photo) and a hint. After: the shown
+    /// look's share, a crown on the leader, the total and Undo. Nothing shows counts before then.
+    private func voteLine(canVote: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            if model.isVoting {
+                // The optimistic vote knows only the viewer's own pick, so its percentages would be
+                // wrong; wait for the server's tally before showing any result.
+                HStack(spacing: Spacing.s) {
+                    ProgressView()
+                    Text("Recording your vote…")
                 }
-            } else if model.canVote {
-                Text("Pick a look, then tap Vote. Or hold the photo for 2 seconds.")
+                .font(Theme.font(.footnote))
+                .foregroundStyle(Theme.mutedForeground)
+                .frame(minHeight: Theme.minTapSize)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("feed-vote-pending")
+            } else if model.isResultsRevealed, let photo = shownPhoto {
+                resultLine(for: photo)
+            } else if canVote {
+                HStack(spacing: Spacing.sm) {
+                    voteButton
+                    Text("or hold the photo")
+                        .font(Theme.font(.footnote))
+                        .foregroundStyle(Theme.mutedForeground)
+                        .accessibilityIdentifier("feed-vote-hint")
+                }
+            }
+            if !model.isVoting, model.isResultsRevealed, let insight = model.insight {
+                Text(insight)
                     .font(Theme.caption)
                     .foregroundStyle(Theme.mutedForeground)
-                    .accessibilityIdentifier("feed-vote-hint")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("feed-vote-insight")
             }
             if let error = model.error {
                 Text(error)
@@ -302,15 +241,76 @@ struct HomeFitCard: View {
                     .accessibilityIdentifier("feed-vote-error")
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
-    private var footerText: String {
-        let votes = model.total == 1 ? "1 vote" : "\(model.total) votes"
-        if model.isEnded { return "Voting ended · \(votes)" }
-        if model.isCreator { return "Your Fit-Check · \(votes)" }
-        guard let insight = model.insight else { return votes }
-        return "\(votes) · \(insight)"
+    private var voteButton: some View {
+        Button(action: castVoteForShownPhoto) {
+            Text("Vote for \(shownLookTitle)")
+                .font(Theme.font(.subheadline, weight: .semibold))
+                .foregroundStyle(Theme.primaryButtonText)
+                .padding(.horizontal, Spacing.m)
+                .frame(minHeight: Theme.minTapSize)
+                .background {
+                    // A hold on the photo fills the button from the left.
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Theme.primaryButtonFill
+                            Theme.accent.frame(width: proxy.size.width * holdProgress)
+                        }
+                    }
+                }
+                .clipShape(Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(InstantPressStyle())
+        .accessibilityLabel("Vote for \(shownLookTitle)")
+        .accessibilityIdentifier("feed-vote-hero")
+    }
+
+    private func resultLine(for photo: FitCheckPhoto) -> some View {
+        let percent = model.percent(for: photo.id)
+        let isMine = model.myVote == photo.id
+        let isLeading = isLeadingPhoto(photo.id)
+        let lead = PostCardContent.voteLineLead(position: photo.position, isMine: isMine, isLeading: isLeading,
+                                                isEnded: model.isEnded, isCreator: model.isCreator)
+        let total = PostCardContent.voteCountText(model.total)
+        let check = isMine ? Text(Image(systemName: "checkmark.circle.fill")).foregroundStyle(Theme.win) + Text(" ") : Text("")
+        let crown = isLeading ? Text(" ") + Text(Image(systemName: "crown.fill")).foregroundStyle(Theme.win) : Text("")
+        return HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+            (check + Text(lead).fontWeight(.semibold) + Text(" · \(percent)%").fontWeight(.bold) + crown
+                + Text(" · \(total)").foregroundStyle(Theme.mutedForeground))
+                .font(Theme.font(.subheadline))
+                .foregroundStyle(Theme.ink)
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(percent)))
+                .motionSafeAnimation(Theme.snap, value: photo.id)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(lead), \(percent) percent\(isLeading ? ", leading" : ""), \(total)")
+                .accessibilityIdentifier("feed-vote-results")
+            if model.canRetract {
+                Button("Undo", action: undo)
+                    .font(Theme.font(.subheadline, weight: .semibold))
+                    .foregroundStyle(Theme.accentDeep)
+                    .buttonStyle(.plain)
+                    .frame(minWidth: Theme.minTapSize, minHeight: Theme.minTapSize)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Undo vote")
+                    .accessibilityHint("Takes your vote back so you can pick again")
+                    .accessibilityIdentifier("feed-vote-undo")
+            }
+        }
+        .frame(minHeight: Theme.minTapSize)
+    }
+
+    private var shownLookTitle: String {
+        shownPhoto.map { PostCardContent.voteButtonTitle(position: $0.position) } ?? "this look"
+    }
+
+    /// True for the look (or looks, on a tie) with the most votes, once anyone has voted.
+    private func isLeadingPhoto(_ id: UUID) -> Bool {
+        let top = model.counts.values.max() ?? 0
+        return top > 0 && (model.counts[id] ?? 0) == top
     }
 
     private func castVoteForShownPhoto() {
@@ -332,5 +332,24 @@ struct HomeFitCard: View {
     private func recorded() {
         onVoteChange(model.myVote, model.total)
         appState.contentDidChange(reloadHomeFeed: false)
+    }
+
+    // MARK: Double-tap like
+
+    /// Instagram's double-tap: a heart over the photo for a moment, and a like if not liked yet
+    /// (a second double-tap never unlikes).
+    private func likeFromDoubleTap() {
+        Haptics.impact(.light)
+        likeBurstID += 1
+        let burst = likeBurstID
+        withAnimation(Theme.animation(Theme.snap, reduceMotion: reduceMotion)) { showsLikeBurst = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: Self.likeBurstDuration)
+            guard burst == likeBurstID else { return }
+            withAnimation(Theme.animation(Theme.quick, reduceMotion: reduceMotion)) { showsLikeBurst = false }
+        }
+        guard !isLiked else { return }
+        AccessibilityNotification.Announcement("Liked").post()
+        Task { try? await onLike(true) }
     }
 }

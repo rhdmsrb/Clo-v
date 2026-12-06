@@ -19,6 +19,10 @@ struct CommentThreadSheet: View {
     @State private var postError: String?
     @FocusState private var isInputFocused: Bool
     @State private var detent: PresentationDetent = .fraction(0.58)
+    /// Bumped after the viewer posts; the thread scrolls to its end, where the new comment is.
+    @State private var scrollToEndRequest = 0
+    private static let threadEndAnchor = "commentThreadEnd"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let maxLength = 280
     private static let fanPhotoWidth: CGFloat = 72
@@ -109,13 +113,22 @@ struct CommentThreadSheet: View {
                 .font(Theme.body).foregroundStyle(Theme.mutedForeground)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(comments) { commentRow($0) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(comments) { commentRow($0) }
+                        Color.clear.frame(height: 1).id(Self.threadEndAnchor)
+                    }
+                    .padding(16)
                 }
-                .padding(16)
+                .scrollDismissesKeyboard(.interactively)
+                // Comments read oldest first, so a new one lands at the bottom; bring it into view.
+                .onChange(of: scrollToEndRequest) { _, _ in
+                    withAnimation(Theme.animation(Theme.settle, reduceMotion: reduceMotion)) {
+                        proxy.scrollTo(Self.threadEndAnchor, anchor: .bottom)
+                    }
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
         }
     }
 
@@ -198,7 +211,10 @@ struct CommentThreadSheet: View {
             draft = ""
             isInputFocused = false
             let updated = try? await API.fetchComments(fitCheckId: fitCheckId)
-            if let updated { comments = updated }
+            if let updated {
+                comments = updated
+                scrollToEndRequest += 1
+            }
             appState.contentDidChange()
             onPosted?(updated)
         } catch {

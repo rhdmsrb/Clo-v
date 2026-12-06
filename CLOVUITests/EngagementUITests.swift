@@ -188,7 +188,7 @@ final class EngagementUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10), "No Fit-Check card on the feed.")
         let carousel = card.descendants(matching: .any)["feed-photo-carousel"].firstMatch
         XCTAssertTrue(carousel.waitForExistence(timeout: 5), "No photo carousel on the card.")
-        carousel.doubleTap()
+        carousel.tap()
         XCTAssertTrue(app.descendants(matching: .any)["voteFanScreen"].waitForExistence(timeout: 10), "Vote screen did not open.")
 
         // Before voting the chip reads "Vote #" with no count.

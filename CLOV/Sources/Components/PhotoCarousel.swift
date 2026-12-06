@@ -19,6 +19,11 @@ struct PhotoCarousel: View {
     var onDoubleTap: (() -> Void)?
     var prioritizesSelectedPhoto = false
     var onPhotoDisplay: (() -> Void)?
+    /// False when the caller draws the page dots itself, outside the photo (feed posts).
+    var showsPageDots = true
+    /// VoiceOver action names for the tap and double-tap handlers.
+    var tapActionName = "Open"
+    var doubleTapActionName = "Open voting"
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -42,7 +47,10 @@ struct PhotoCarousel: View {
         onTap: (() -> Void)? = nil,
         onDoubleTap: (() -> Void)? = nil,
         prioritizesSelectedPhoto: Bool = false,
-        onPhotoDisplay: (() -> Void)? = nil
+        onPhotoDisplay: (() -> Void)? = nil,
+        showsPageDots: Bool = true,
+        tapActionName: String = "Open",
+        doubleTapActionName: String = "Open voting"
     ) {
         self.urls = urls
         self._currentIndex = currentIndex
@@ -54,6 +62,9 @@ struct PhotoCarousel: View {
         self.onDoubleTap = onDoubleTap
         self.prioritizesSelectedPhoto = prioritizesSelectedPhoto
         self.onPhotoDisplay = onPhotoDisplay
+        self.showsPageDots = showsPageDots
+        self.tapActionName = tapActionName
+        self.doubleTapActionName = doubleTapActionName
         _logic = State(initialValue: CarouselAutoAdvance(pageCount: urls.count, index: currentIndex.wrappedValue))
     }
 
@@ -95,16 +106,26 @@ struct PhotoCarousel: View {
                 .accessibilityHidden(true)
             }
         }
-        .overlay(alignment: .bottom) { PageDots(count: urls.count, index: logic.index).padding(.bottom, 10) }
+        .overlay(alignment: .bottom) {
+            if showsPageDots { PageDots(count: urls.count, index: logic.index).padding(.bottom, 10) }
+        }
         // Only a tap, a horizontal swipe or a hold counts as interaction. A zero-distance
         // drag would fire on the touch-down of a vertical feed scroll and stop rotation.
         .simultaneousGesture(
             DragGesture(minimumDistance: CarouselAutoAdvance.swipeThreshold)
                 .onChanged { if CarouselAutoAdvance.isHorizontalSwipe($0.translation) { stopForGood() } }
         )
-        .simultaneousGesture(TapGesture().onEnded { stopForGood(); onTap?() })
+        // With both handlers a single tap waits for the double tap to fail, so a double tap
+        // never also fires the single-tap action. With one handler, taps fire at once.
+        .simultaneousGesture(TapGesture().onEnded { stopForGood(); onTap?() },
+                             including: distinguishesTaps ? .none : .all)
         .simultaneousGesture(TapGesture(count: 2).onEnded { stopForGood(); onDoubleTap?() },
-                             including: onDoubleTap == nil ? .none : .all)
+                             including: onDoubleTap == nil || distinguishesTaps ? .none : .all)
+        .simultaneousGesture(
+            TapGesture(count: 2).onEnded { stopForGood(); onDoubleTap?() }
+                .exclusively(before: TapGesture().onEnded { stopForGood(); onTap?() }),
+            including: distinguishesTaps ? .all : .none
+        )
         .simultaneousGesture(
             LongPressGesture(minimumDuration: Self.holdDuration, maximumDistance: CarouselAutoAdvance.swipeThreshold)
                 .onEnded { _ in stopForGood() }
@@ -127,7 +148,8 @@ struct PhotoCarousel: View {
         .accessibilityIdentifier(accessibilityIdentifier)
         .accessibilityLabel("Photos")
         .accessibilityActions {
-            if let onDoubleTap { Button("Open voting", action: onDoubleTap) }
+            if let onTap, distinguishesTaps { Button(tapActionName, action: onTap) }
+            if let onDoubleTap { Button(doubleTapActionName, action: onDoubleTap) }
         }
         .accessibilityValue(urls.isEmpty ? "" : "Photo \(logic.index + 1) of \(urls.count)")
         .accessibilityAdjustableAction { direction in
@@ -139,6 +161,8 @@ struct PhotoCarousel: View {
             }
         }
     }
+
+    private var distinguishesTaps: Bool { onTap != nil && onDoubleTap != nil }
 
     private var pageBinding: Binding<Int> {
         Binding(
@@ -239,6 +263,29 @@ struct PhotoCarousel: View {
         image.resizable()
             .aspectRatio(contentMode: contentMode)
             .frame(width: size.width, height: size.height)
+    }
+}
+
+/// Page dots drawn under a photo on the page background (feed posts, Instagram style):
+/// the current page in the accent, the rest muted. Hidden for a single photo.
+struct InlinePageDots: View {
+    let count: Int
+    let index: Int
+
+    private static let size: CGFloat = 6
+
+    var body: some View {
+        if count > 1 {
+            HStack(spacing: Spacing.xs) {
+                ForEach(0..<count, id: \.self) { dot in
+                    Circle()
+                        .fill(dot == index ? Theme.accent : Theme.mutedForeground.opacity(0.45))
+                        .frame(width: Self.size, height: Self.size)
+                }
+            }
+            .motionSafeAnimation(Theme.quick, value: index)
+            .accessibilityHidden(true)
+        }
     }
 }
 

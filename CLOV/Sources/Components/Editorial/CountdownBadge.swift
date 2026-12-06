@@ -39,9 +39,10 @@ struct CountdownBadge: View {
     let expiresAt: Date?
     /// `.onPhoto`: white pill over a photo. `.onSurface`: gray pill on a card.
     /// `.boxed`: a square-cornered white tag with the short form ("5h"), editorial style.
+    /// `.inline`: muted text with a clock ("5h left"), no background, for a post's top row.
     var style: Style = .onPhoto
 
-    enum Style { case onPhoto, onSurface, boxed }
+    enum Style { case onPhoto, onSurface, boxed, inline }
 
     private static let refresh: TimeInterval = 60
 
@@ -49,7 +50,20 @@ struct CountdownBadge: View {
         if let expiresAt {
             TimelineView(.periodic(from: .now, by: Self.refresh)) { context in
                 let remaining = expiresAt.timeIntervalSince(context.date)
-                if style == .boxed {
+                if style == .inline {
+                    Label(remaining > 0 ? "\(CountdownText.compact(remaining: remaining)) left" : "Ended",
+                          systemImage: remaining > 0 ? "clock" : "checkmark.circle")
+                        .labelStyle(CompactLabelStyle())
+                        .font(Theme.font(.footnote))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.mutedForeground)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(CountdownText.accessibilityLabel(remaining: remaining))
+                        .accessibilityIdentifier("countdown-badge")
+                } else if style == .boxed {
                     // Text only, on the same smoky glass tag as the vote result.
                     Text(remaining > 0 ? "\(CountdownText.compact(remaining: remaining)) left" : "Ended")
                         .monospacedDigit()
@@ -82,6 +96,7 @@ struct CountdownBadge: View {
         case .onPhoto: Color.white.opacity(0.92)
         case .onSurface: Theme.muted
         case .boxed: Color.white
+        case .inline: Color.clear
         }
     }
 }
