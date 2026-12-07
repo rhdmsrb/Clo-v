@@ -44,6 +44,20 @@ struct OutlineButtonStyle: ButtonStyle {
     }
 }
 
+/// Press feedback for large tappable cards: a gentler scale than buttons, since a
+/// small scale on a big surface already moves its edges a lot.
+struct CardPressStyle: ButtonStyle {
+    private static let pressedScale: CGFloat = 0.98
+    private static let pressedOpacity: Double = 0.9
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? Self.pressedScale : 1)
+            .opacity(configuration.isPressed ? Self.pressedOpacity : 1)
+            .motionSafeAnimation(Theme.quick, value: configuration.isPressed)
+    }
+}
+
 /// Circular avatar with an optional pink ring.
 struct AvatarView: View {
     let url: String?

@@ -147,6 +147,8 @@ private struct GroupPreviewFallback {
 /// Compact Join / Create button for the Groups header.
 private struct GroupHeaderButtonStyle: ButtonStyle {
     let isPrimary: Bool
+    private static let pressedScale: CGFloat = 0.97
+    private static let pressedOpacity: Double = 0.85
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -156,8 +158,10 @@ private struct GroupHeaderButtonStyle: ButtonStyle {
             .frame(minHeight: Theme.minTapSize)
             .background(isPrimary ? Theme.primaryButtonFill : Color.clear, in: Capsule(style: .continuous))
             .overlay(Capsule(style: .continuous).stroke(isPrimary ? Color.clear : Theme.controlBorder, lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Capsule(style: .continuous))
+            .scaleEffect(configuration.isPressed ? Self.pressedScale : 1)
+            .opacity(configuration.isPressed ? Self.pressedOpacity : 1)
+            .motionSafeAnimation(Theme.quick, value: configuration.isPressed)
     }
 }
 
@@ -177,6 +181,8 @@ private struct GroupCard: View {
     private static let avatarOverlap: CGFloat = -8
     private static let avatarRingWidth: CGFloat = 2
     private static let cardPadding: CGFloat = 12
+    /// Previews arrive after the list; fade them in instead of popping. Opacity only.
+    private static let previewFade = Animation.easeOut(duration: 0.2)
 
     private var displayedPreview: API.GroupCardPreview? {
         fallback == nil ? preview : legacyPreview ?? preview
@@ -200,6 +206,7 @@ private struct GroupCard: View {
                             .foregroundStyle(Theme.ink)
                             .lineLimit(2)
                         Text(summary)
+                            .contentTransition(.opacity)
                             .font(Theme.caption)
                             .foregroundStyle(Theme.mutedForeground)
                     }
@@ -214,8 +221,9 @@ private struct GroupCard: View {
                 .stroke(Theme.controlBorder.opacity(0.5), lineWidth: 1))
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
+            .animation(Self.previewFade, value: displayedPreview == nil)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .task(id: fallback?.id) { await loadLegacyPreview() }
     }
 
@@ -231,6 +239,7 @@ private struct GroupCard: View {
                 Text("No live looks yet")
                     .font(Theme.caption)
                     .foregroundStyle(Theme.mutedForeground)
+                    .transition(.opacity)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
@@ -241,12 +250,7 @@ private struct GroupCard: View {
         Color.clear
             .overlay {
                 if let thumbnails = displayedPreview?.thumbnails, thumbnails.indices.contains(index) {
-                    CachedImage(url: thumbnails[index], size: .thumbnail) { phase in
-                        switch phase {
-                        case .success(let image): image.resizable().aspectRatio(contentMode: .fill)
-                        default: Theme.muted
-                        }
-                    }
+                    CachedThumbnail(url: thumbnails[index], showsFailureIcon: false)
                 } else {
                     Theme.muted
                 }
@@ -259,6 +263,7 @@ private struct GroupCard: View {
             ForEach(displayedPreview?.members ?? []) { member in
                 AvatarView(url: member.avatarUrl, nickname: member.nickname, size: Self.avatarSize)
                     .overlay(Circle().stroke(Theme.card, lineWidth: Self.avatarRingWidth))
+                    .transition(.opacity)
             }
         }
         .accessibilityHidden(true)
@@ -283,6 +288,7 @@ struct InviteCodeCapsule: View {
     var body: some View {
         Button {
             UIPasteboard.general.string = code
+            Haptics.selection()
             withAnimation(Theme.animation(Theme.snap, reduceMotion: reduceMotion)) { copied = true }
             AccessibilityNotification.Announcement("Invite code copied").post()
             Task {
@@ -292,6 +298,7 @@ struct InviteCodeCapsule: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
                 Text(copied ? "Copied" : code)
                     .monospaced()

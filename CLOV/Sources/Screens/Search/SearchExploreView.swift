@@ -45,6 +45,12 @@ struct SearchExploreView: View {
     private static let searchDebounce: Duration = .milliseconds(300)
     /// `popular_fit_checks` accepts 1 to 30 days; Explore looks back the furthest.
     private static let popularWindowDays = 30
+    /// Grid opacity while a new search is fetching over the old results.
+    private static let refetchingOpacity: Double = 0.55
+    /// Opacity-only fades: kept under Reduce Motion, which removes movement, not fades.
+    private static let fade: Animation = .easeOut(duration: 0.18)
+    private static let focusRingWidth: CGFloat = 2
+    private var isRefetching: Bool { isLoading && hasLoaded }
     private var searchTerm: String { SearchTerm.sanitized(query) }
     private var canLoadMore: Bool { !pager.isExhausted }
     private var isEmptyResult: Bool { results.isEmpty && !canLoadMore }
@@ -133,6 +139,8 @@ struct SearchExploreView: View {
                 ExploreMosaicGrid(items: results, isComplete: !canLoadMore,
                                   onOpen: openLook,
                                   onTileAppear: prefetchIfNeeded)
+                    .opacity(isRefetching ? Self.refetchingOpacity : 1)
+                    .animation(Self.fade, value: isRefetching)
             }
             loadMoreFooter.padding(.horizontal, Self.pagePadding)
         }
@@ -196,12 +204,20 @@ struct SearchExploreView: View {
                 Button { query = ""; isSearchFocused = true } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.mutedForeground)
                         .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                }.accessibilityLabel("Clear search")
+                }
+                .accessibilityLabel("Clear search")
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
         }
         .font(Theme.body)
         .padding(.horizontal, 15).frame(minHeight: Theme.minTapSize + 4)
         .background(Theme.muted, in: Capsule(style: .continuous))
+        .overlay {
+            Capsule(style: .continuous)
+                .strokeBorder(isSearchFocused ? Theme.accentDeep : .clear, lineWidth: Self.focusRingWidth)
+        }
+        .motionSafeAnimation(Theme.quick, value: query.isEmpty)
+        .animation(Self.fade, value: isSearchFocused)
     }
 
     private var isShowingFocusedPanel: Bool { isSearchMode && searchTerm.isEmpty }

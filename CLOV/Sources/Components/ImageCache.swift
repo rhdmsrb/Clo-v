@@ -149,3 +149,39 @@ struct CachedImage<Content: View>: View {
         let size: ImageCache.Size
     }
 }
+
+/// Grid or strip thumbnail: a flat placeholder while loading (a spinner per tile is
+/// noise), then the photo fades in. Memory-cached photos arrive already loaded and
+/// appear without a fade. The fade is opacity only, so it stays under Reduce Motion.
+struct CachedThumbnail: View {
+    let url: URL
+    var showsFailureIcon = true
+
+    private static let fade = Animation.easeOut(duration: 0.2)
+
+    var body: some View {
+        CachedImage(url: url, size: .thumbnail) { phase in
+            ZStack {
+                Theme.muted
+                switch phase {
+                case .success(let image):
+                    image.resizable().aspectRatio(contentMode: .fill).transition(.opacity)
+                case .failure:
+                    if showsFailureIcon {
+                        Image(systemName: "photo").foregroundStyle(Theme.mutedForeground)
+                    }
+                case .loading:
+                    EmptyView()
+                }
+            }
+            .animation(Self.fade, value: phase.isSuccess)
+        }
+    }
+}
+
+extension CachedImagePhase {
+    var isSuccess: Bool {
+        if case .success = self { return true }
+        return false
+    }
+}

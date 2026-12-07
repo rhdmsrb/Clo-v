@@ -22,6 +22,11 @@ struct GroupAddSheet: View {
     @State private var createdGroup: FashionGroup?
     @State private var joinedGroup: FashionGroup?
 
+    /// Swaps between Join, Create and the finished state. Opacity only.
+    private static let swapFade = Animation.easeOut(duration: 0.2)
+    /// Which body is showing, so the swap can animate.
+    private var step: String { createdGroup != nil ? "created" : joinedGroup != nil ? "joined" : mode.rawValue }
+
     init(initialMode: Mode = .join, onChanged: @escaping () async -> Void) {
         self.initialMode = initialMode
         self.onChanged = onChanged
@@ -44,15 +49,19 @@ struct GroupAddSheet: View {
             .accessibilityIdentifier("groupAdd.mode")
             .onChange(of: mode) { _, _ in error = nil }
 
-            if let createdGroup {
-                createdContent(createdGroup)
-            } else if let joinedGroup {
-                joinedContent(joinedGroup)
-            } else if mode == .join {
-                joinContent
-            } else {
-                createContent
+            Group {
+                if let createdGroup {
+                    createdContent(createdGroup)
+                } else if let joinedGroup {
+                    joinedContent(joinedGroup)
+                } else if mode == .join {
+                    joinContent
+                } else {
+                    createContent
+                }
             }
+            .transition(.opacity)
+            .animation(Self.swapFade, value: step)
             if let error {
                 Text(error).font(Theme.caption).foregroundStyle(Theme.danger)
             }

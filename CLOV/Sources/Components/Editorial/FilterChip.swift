@@ -77,21 +77,30 @@ struct SwatchChip: View {
 
     private static let size: CGFloat = 28
     private static let ringGap: CGFloat = 3
+    /// The ring grows out from the swatch rather than appearing from nothing.
+    private static let ringEntryScale: CGFloat = 0.85
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
             Circle()
                 .fill(color)
                 .frame(width: Self.size, height: Self.size)
                 .overlay(Circle().strokeBorder(Theme.controlBorder, lineWidth: 1))
                 .padding(Self.ringGap)
                 .overlay {
-                    if isSelected { Circle().strokeBorder(Theme.ink, lineWidth: 1.5) }
+                    if isSelected {
+                        Circle().strokeBorder(Theme.ink, lineWidth: 1.5)
+                            .transition(.scale(scale: Self.ringEntryScale).combined(with: .opacity))
+                    }
                 }
+                .motionSafeAnimation(Theme.quick, value: isSelected)
                 .frame(minWidth: Theme.minTapSize, minHeight: Theme.minTapSize)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InstantPressStyle())
         .accessibilityLabel(name)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }
