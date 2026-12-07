@@ -12,6 +12,7 @@ struct AccountView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.isTabActive) private var isTabActive
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var unreadCount = 0
     @State private var isLoading = true
@@ -40,6 +41,10 @@ struct AccountView: View {
 
     private static let heroAvatarSize: CGFloat = 72
     private static let savedPageSize = 60
+    private static let avatarBadgeSize: CGFloat = 24
+    private static let uploadDimOpacity = 0.35
+    /// The panel is tall, so it fades in with a short drop rather than sliding its whole height.
+    private static let analyticsTransition = AnyTransition.opacity.combined(with: .offset(y: -8))
 
     var body: some View {
         ScrollView {
@@ -49,8 +54,11 @@ struct AccountView: View {
                 actionButtons
                     .padding(.bottom, -12)
                 if showingAnalytics {
-                    StyleInsightsView(inline: true)
-                    WardrobeInsightsView()
+                    VStack(alignment: .leading, spacing: 20) {
+                        StyleInsightsView(inline: true)
+                        WardrobeInsightsView()
+                    }
+                    .transition(Self.analyticsTransition)
                 }
                 segmentPicker
                 AsyncStateView(isLoading: isLoading, error: error, topPadding: 20, hasLoaded: hasLoaded, retry: { await load() }) {
@@ -148,7 +156,16 @@ struct AccountView: View {
         PhotosPicker(selection: $avatarItem, matching: .images) {
             ZStack {
                 AvatarView(url: avatarURL, nickname: nickname, size: avatarSize, ringed: true)
-                if uploading { ProgressView().tint(.white) }
+                if uploading {
+                    // Dim first so the spinner reads on a light photo too.
+                    Circle()
+                        .fill(.black.opacity(Self.uploadDimOpacity))
+                        .frame(width: avatarSize, height: avatarSize)
+                    ProgressView().tint(.white)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !uploading { avatarEditBadge }
             }
             .frame(minWidth: Theme.minTapSize, minHeight: Theme.minTapSize)
             .contentShape(Circle())
@@ -166,6 +183,18 @@ struct AccountView: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Says the avatar can be tapped to change the photo. The picker's label already speaks that.
+    private var avatarEditBadge: some View {
+        Image(systemName: "camera.fill")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(Theme.ink)
+            .frame(width: Self.avatarBadgeSize, height: Self.avatarBadgeSize)
+            .background(Theme.card, in: Circle())
+            .overlay(Circle().strokeBorder(Theme.controlBorder, lineWidth: 1))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityHidden(true)
     }
 
     private var headerActions: some View {
@@ -249,11 +278,18 @@ struct AccountView: View {
     }
 
     private var actionButtons: some View {
-        ProfileActionTabs(onAnalytics: { showingAnalytics.toggle() }, analyticsExpanded: showingAnalytics,
-                          onWardrobe: { destination = .wardrobe }) {
-            ShareLink(item: shareText) { Text("Share") }
-                .accessibilityLabel("Share profile")
-                .accessibilityIdentifier("profile.share")
+        ProfileActionTabs(
+            shareText: shareText,
+            onAnalytics: toggleAnalytics,
+            analyticsExpanded: showingAnalytics,
+            onWardrobe: { destination = .wardrobe }
+        )
+    }
+
+    /// Animated so the segment picker and grid glide down instead of jumping past the panel.
+    private func toggleAnalytics() {
+        withAnimation(Theme.animation(Theme.snap, reduceMotion: reduceMotion)) {
+            showingAnalytics.toggle()
         }
     }
 
@@ -285,25 +321,31 @@ struct AccountView: View {
         }
     }
 
-    @ViewBuilder
+    /// The spinner sits in the same box as the message, so the box doesn't pop in after loading.
     private var emptyState: some View {
-        if segment == .saved && isLoadingSaved {
-            ProgressView().frame(maxWidth: .infinity).padding(18)
-        } else {
-            VStack(spacing: 12) {
-                Text(ProfilePosts.emptyText(for: segment, saved: savedState))
-                    .font(Theme.bodyEmphasis)
-                    .foregroundStyle(Theme.mutedForeground)
-                    .multilineTextAlignment(.center)
-                if segment == .saved && (savedState == .failed || savedState == .unavailable) {
-                    Button("Retry") { Task { await loadSaved() } }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("profile.savedRetry")
-                }
+        Group {
+            if segment == .saved && isLoadingSaved {
+                ProgressView()
+            } else {
+                emptyMessage
             }
-            .frame(maxWidth: .infinity)
-            .padding(18)
-            .background(Theme.muted, in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(18)
+        .background(Theme.muted, in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+    }
+
+    private var emptyMessage: some View {
+        VStack(spacing: 12) {
+            Text(ProfilePosts.emptyText(for: segment, saved: savedState))
+                .font(Theme.bodyEmphasis)
+                .foregroundStyle(Theme.mutedForeground)
+                .multilineTextAlignment(.center)
+            if segment == .saved && (savedState == .failed || savedState == .unavailable) {
+                Button("Retry") { Task { await loadSaved() } }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("profile.savedRetry")
+            }
         }
     }
 

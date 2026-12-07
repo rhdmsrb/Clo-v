@@ -11,8 +11,19 @@ struct StyleInsightsPanel: View {
     @State private var loaded: [InsightsRange: StyleInsights] = [:]
     @State private var isLoading = true
     @State private var error: String?
+    /// The last result put on screen. Held, dimmed, while a range seen for the first time
+    /// loads, so the card keeps its height instead of collapsing to a spinner and back.
+    @State private var lastShown: StyleInsights?
 
     private static let pickerWidth: CGFloat = 168
+    private static let staleOpacity = 0.45
+
+    /// The selected range's result, or the last one while the selected range loads.
+    private var displayed: StyleInsights? {
+        loaded[range] ?? (isLoading ? lastShown : nil)
+    }
+
+    private var isStale: Bool { loaded[range] == nil && displayed != nil }
 
     private struct LoadKey: Equatable {
         let revision: Int
@@ -23,13 +34,17 @@ struct StyleInsightsPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(16)
             AsyncStateView(isLoading: isLoading, error: error, topPadding: 0,
-                           hasLoaded: loaded[range] != nil, retry: { await load(range) }) {
-                if let insights = loaded[range] {
+                           hasLoaded: displayed != nil, retry: { await load(range) }) {
+                if let insights = displayed {
                     StyleInsightsSections(insights: insights)
                         .padding([.horizontal, .bottom], 16)
+                        .opacity(isStale ? Self.staleOpacity : 1)
+                        .allowsHitTesting(!isStale)
+                        .accessibilityHidden(isStale)
+                        .motionSafeAnimation(Theme.quick, value: isStale)
                 }
             }
-            .padding(.bottom, loaded[range] == nil ? 16 : 0)
+            .padding(.bottom, displayed == nil ? 16 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card)
@@ -68,20 +83,29 @@ struct StyleInsightsPanel: View {
         .pickerStyle(.segmented)
         .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : Self.pickerWidth)
         .accessibilityIdentifier("profile.analytics.range")
-        .onChange(of: range) { Haptics.selection() }
+        .onChange(of: range) { previous, _ in
+            lastShown = loaded[previous] ?? lastShown
+            Haptics.selection()
+        }
     }
 
+    /// A load for a range the user has already left must not clear the loading or error
+    /// state while the current range is still loading: a cancelled 30D load would end
+    /// `isLoading` while All loads, and the card would collapse. If the current range is
+    /// already loaded (switching back to a cached range starts no new load), it may.
     private func load(_ requested: InsightsRange) async {
         isLoading = true
         error = nil
-        defer { isLoading = false }
+        defer { if requested == range || loaded[range] != nil { isLoading = false } }
         do {
             let insights = try await API.fetchStyleInsights(userId: appState.userId, range: requested)
             loaded = loaded.merging([requested: insights]) { _, new in new }
+            if requested == range { lastShown = insights }
         } catch is CancellationError {
             return
         } catch {
             Log.app.error("Loading insights failed: \(error.localizedDescription)")
+            guard requested == range else { return }
             self.error = "Couldn’t load your insights. Please try again."
         }
     }

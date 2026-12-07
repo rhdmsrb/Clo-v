@@ -52,7 +52,7 @@ struct ProfileStatsRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         if let action {
-            Button(action: action) { content }.buttonStyle(.plain)
+            Button(action: action) { content }.buttonStyle(InstantPressStyle())
         } else {
             content
         }
@@ -75,7 +75,7 @@ struct ProfileGroupsRow: View {
                 addButton("Group", accessibilityLabel: "Create or join a group", id: "profile.addGroup", action: onAdd)
                 ForEach(groups) { group in
                     NavigationLink { GroupDetailView(groupId: group.id) } label: { circle(group) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(InstantPressStyle())
                 }
             }
             .padding(.vertical, 2)
@@ -98,7 +98,7 @@ struct ProfileGroupsRow: View {
             }
             .frame(minWidth: Theme.minTapSize)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InstantPressStyle())
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(id)
     }

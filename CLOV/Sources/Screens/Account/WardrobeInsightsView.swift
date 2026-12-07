@@ -55,14 +55,16 @@ struct WardrobeInsightsView: View {
         let slices = insights.slices(by: dimension)
         return VStack(alignment: .leading, spacing: Spacing.l) {
             dimensionPicker
+            // Only the donut animates between groupings; the numbers and lists below
+            // are read, so they change in place instead of sliding.
             donut(slices: slices, itemCount: insights.items.count)
+                .animation(reduceMotion ? nil : .snappy, value: dimension)
+                .animation(reduceMotion ? nil : .snappy, value: category)
             categoryFilter
             legend(slices)
             WardrobeValueCards(insights: insights)
             WardrobeRankedSections(insights: insights)
         }
-        .animation(reduceMotion ? nil : .snappy, value: dimension)
-        .animation(reduceMotion ? nil : .snappy, value: category)
     }
 
     // MARK: Pickers
