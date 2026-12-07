@@ -3,6 +3,8 @@
 @MainActor
 struct StyleInsightsView: View {
     var inline = false
+    /// Opens a look from the inline panel; the profile owns the navigation.
+    var onOpenLook: (UUID) -> Void = { _ in }
     @EnvironmentObject private var appState: AppState
     @State private var report: WeeklyStyleReport?
     @State private var isLoading = true
@@ -15,7 +17,7 @@ struct StyleInsightsView: View {
     var body: some View {
         if inline {
             // A container element, so the panel's own identifiers survive.
-            StyleInsightsPanel()
+            StyleInsightsPanel(onOpenLook: onOpenLook)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("profile.analytics.content")
         } else {
