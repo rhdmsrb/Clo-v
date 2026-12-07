@@ -31,6 +31,8 @@ struct GroupDetailView: View {
     @State private var viewportHeight: CGFloat = 0
 
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 36
+    /// Pairs each card photo with the post it opens, for the zoom transition.
+    @Namespace private var cardZoom
 
     private static let scrollSpace = "groupFeedScroll"
     private static let visibleMemberLimit = 4
@@ -42,7 +44,9 @@ struct GroupDetailView: View {
             .background(Theme.background)
             .accessibilityIdentifier("groupFeed.root")
             .navigationBarBackButtonHidden(false)
-            .navigationDestination(for: FitCheckRoute.self) { route in routeDestination(route) }
+            .navigationDestination(for: FitCheckRoute.self) { route in
+                routeDestination(route).zoomNavigationTransition(sourceID: route.id, in: cardZoom)
+            }
             .fullScreenCover(isPresented: $showCreate) {
                 CreateFitCheckView(preselectedGroup: group)
             }
@@ -180,6 +184,7 @@ struct GroupDetailView: View {
                         .frame(width: Theme.minTapSize, height: Theme.minTapSize)
                         .background(Theme.muted, in: Circle())
                 }
+                .buttonStyle(InstantPressStyle())
                 .accessibilityLabel("Post to group")
                 optionsMenu(group)
             }
@@ -294,7 +299,7 @@ struct GroupDetailView: View {
             .padding(.vertical, 20)
         } else {
             LazyVStack(spacing: 24) {
-                ForEach(items) { item in GroupFeedCard(item: item) }
+                ForEach(items) { item in GroupFeedCard(item: item, zoomNamespace: cardZoom) }
             }
         }
     }
@@ -387,6 +392,7 @@ private struct ScrollOffsetKey: PreferenceKey {
 /// YouTube-style card: large first photo, then author avatar, title and metadata.
 private struct GroupFeedCard: View {
     let item: FeedItemDTO
+    let zoomNamespace: Namespace.ID
 
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 36
 
@@ -421,6 +427,7 @@ private struct GroupFeedCard: View {
                         .background(Color.black)
                         .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                 }
+                .zoomTransitionSource(id: item.id, in: zoomNamespace, cornerRadius: Theme.cardRadius)
                 .accessibilityHidden(true)
                 HStack(alignment: .top, spacing: 10) {
                     AvatarView(url: item.profiles?.avatarUrl, nickname: item.profiles?.nickname, size: avatarSize)
@@ -438,7 +445,7 @@ private struct GroupFeedCard: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens this Fit-Check")
         .accessibilityIdentifier("groupFeed.card")

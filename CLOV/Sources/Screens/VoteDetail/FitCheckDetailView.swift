@@ -39,14 +39,18 @@ struct FitCheckDetailView: View {
     private static let pagePadding: CGFloat = 20
     private static let sectionSpacing: CGFloat = 20
     private static let displayMinScale: CGFloat = 0.7
+    private static let contentFade = Animation.easeOut(duration: 0.2)
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Self.sectionSpacing) {
                 AsyncStateView(isLoading: isLoading, error: error, topPadding: 60,
-                               hasLoaded: hasLoaded, retry: { await load() }) {
+                               hasLoaded: hasLoaded, retry: { await load() }, skeleton: .cards) {
                     if let detail { loadedContent(detail) }
                 }
+                // Crossfade the skeleton into the post instead of popping it in.
+                // Opacity only, so it stays under Reduce Motion.
+                .animation(Self.contentFade, value: hasLoaded)
             }
             .padding(Self.pagePadding)
         }

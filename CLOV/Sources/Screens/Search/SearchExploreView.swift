@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Explore: search fit-checks, refine with Filters, browse a two-column grid.
+/// Explore: search fit-checks, refine with Filters, browse a three-column grid.
 /// Tapping a tile opens the vote screen.
 struct SearchExploreView: View {
     @EnvironmentObject private var appState: AppState
@@ -28,6 +28,8 @@ struct SearchExploreView: View {
     @State private var recents = RecentSearches()
     @FocusState private var isSearchFocused: Bool
     @Environment(\.isTabActive) private var isTabActive
+    /// Pairs each tile with the post it opens, for the zoom transition.
+    @Namespace private var tileZoom
 
     private static let pagePadding: CGFloat = 20
     private static let gridColumns = 3
@@ -38,6 +40,14 @@ struct SearchExploreView: View {
     private static let suggestions = ["Wedding guest", "Interview", "Date night", "Brunch", "Travel fit", "Streetwear"]
     private static let prefetchTileCount = 6
     private static let searchDebounce: Duration = .milliseconds(300)
+    /// Grid opacity while a new search or filter is fetching over the old results.
+    private static let refetchingOpacity: Double = 0.55
+    /// Opacity-only fades: kept under Reduce Motion, which removes movement, not fades.
+    private static let fade = Animation.easeOut(duration: 0.2)
+    private static let focusRingWidth: CGFloat = 2
+    private var showsSuggestions: Bool { isSearchFocused && searchTerm.isEmpty }
+    /// Old results stay on screen while new ones load; dim them so the wait is visible.
+    private var isRefetching: Bool { isLoading && hasLoaded }
     private var searchTerm: String { SearchTerm.sanitized(query) }
     private var requestKey: String { "\(searchTerm)|\(filter.occasion ?? "")" }
     /// The search or a filter is narrowing the results.
@@ -56,6 +66,7 @@ struct SearchExploreView: View {
                     filtersButton
                 }
                 searchSuggestions
+                    .transition(.opacity)
                 ExploreQuickFilters(filter: filter, onChange: applyFilter)
                     .padding(.horizontal, -Self.pagePadding)
                 Divider()
@@ -79,6 +90,7 @@ struct SearchExploreView: View {
                                     tile(item)
                                         .aspectRatio(3 / 4, contentMode: .fit)
                                         .clipShape(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
+                                        .zoomTransitionSource(id: item.id, in: tileZoom, cornerRadius: Radius.hero)
                                     tileFooter(item)
                                 }
                             }
@@ -86,10 +98,13 @@ struct SearchExploreView: View {
                             .onAppear { prefetchIfNeeded(after: item) }
                         }
                     }
+                    .opacity(isRefetching ? Self.refetchingOpacity : 1)
+                    .animation(Self.fade, value: isRefetching)
                 }
                 loadMoreFooter
             }
             .padding(Self.pagePadding)
+            .motionSafeAnimation(Theme.quick, value: showsSuggestions)
         }
         .clearsTabBar()
         .scrollDismissesKeyboard(.interactively)
@@ -112,7 +127,10 @@ struct SearchExploreView: View {
             ExploreFiltersSheet(initial: filter, availableTags: ExploreFilter.availableTags(in: results)) { applyFilter($0) }
         }
         .navigationDestination(for: FitCheckRoute.self) { route in routeDestination(route) }
-        .navigationDestination(item: $openedRoute) { route in routeDestination(route) }
+        // Only tile taps zoom; other routes (links) arrive with no tile to zoom from.
+        .navigationDestination(item: $openedRoute) { route in
+            routeDestination(route).zoomNavigationTransition(sourceID: route.id, in: tileZoom)
+        }
     }
 
     @ViewBuilder
@@ -158,12 +176,20 @@ struct SearchExploreView: View {
                 Button { query = ""; isSearchFocused = true } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.mutedForeground)
                         .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                }.accessibilityLabel("Clear search")
+                }
+                .accessibilityLabel("Clear search")
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
         }
         .font(Theme.body)
         .padding(.horizontal, 15).frame(minHeight: Theme.minTapSize + 4)
         .background(Theme.muted, in: Capsule(style: .continuous))
+        .overlay {
+            Capsule(style: .continuous)
+                .strokeBorder(isSearchFocused ? Theme.accentDeep : .clear, lineWidth: Self.focusRingWidth)
+        }
+        .motionSafeAnimation(Theme.quick, value: query.isEmpty)
+        .animation(Self.fade, value: isSearchFocused)
     }
 
     // MARK: - Recent searches and suggestions
@@ -172,7 +198,7 @@ struct SearchExploreView: View {
     /// empty. Hidden once the user types, so it never competes with results.
     @ViewBuilder
     private var searchSuggestions: some View {
-        if isSearchFocused, searchTerm.isEmpty {
+        if showsSuggestions {
             if recents.terms.isEmpty {
                 suggestionGroup(title: "TRY SEARCHING", terms: Self.suggestions, icon: "magnifyingglass", isRecent: false)
             } else {
@@ -239,6 +265,7 @@ struct SearchExploreView: View {
                 Text("Filters").lineLimit(1)
                 if !filter.isDefault {
                     Text("\(filter.activeCount)")
+                        .contentTransition(.numericText(value: Double(filter.activeCount)))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Theme.background)
                         .frame(minWidth: 20, minHeight: 20)
@@ -253,7 +280,9 @@ struct SearchExploreView: View {
             .background(Theme.card, in: Capsule())
             .overlay(Capsule().stroke(filter.isDefault ? Theme.controlBorder : Theme.accentDeep, lineWidth: 1))
             .contentShape(Capsule())
+            .motionSafeAnimation(Theme.quick, value: filter.activeCount)
         }
+        .buttonStyle(InstantPressStyle())
         .fixedSize(horizontal: true, vertical: false)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityLabel("Filters")
@@ -296,13 +325,7 @@ struct SearchExploreView: View {
         return Color.clear
             .overlay {
                 if let url {
-                    CachedImage(url: url, size: .thumbnail) { phase in
-                        switch phase {
-                        case .success(let image): image.resizable().aspectRatio(contentMode: .fill)
-                        case .loading: Theme.muted.overlay(ProgressView())
-                        case .failure: Theme.muted.overlay(Image(systemName: "photo").foregroundStyle(Theme.mutedForeground))
-                        }
-                    }
+                    CachedThumbnail(url: url)
                 } else {
                     Theme.muted
                 }
