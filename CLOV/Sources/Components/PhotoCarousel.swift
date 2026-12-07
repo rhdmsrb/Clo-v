@@ -71,6 +71,9 @@ struct PhotoCarousel: View {
     private static let holdDuration: TimeInterval = 0.4
     private static let transitionDuration: TimeInterval = 0.32
     private static let transitionSetupDelay: TimeInterval = 0.05
+    /// Letterbox fill for `.fit`: the same photo, blurred and dimmed, instead of black bars.
+    private static let backdropBlur: CGFloat = 28
+    private static let backdropDim: Double = 0.25
 
     private var shouldRun: Bool {
         logic.shouldRun(enabled: autoAdvance, reduceMotion: reduceMotion,
@@ -259,10 +262,24 @@ struct PhotoCarousel: View {
             .accessibilityHidden(true)
     }
 
+    /// With `.fit`, a photo whose shape differs from the frame would leave black bars.
+    /// A blurred, dimmed copy filling the frame sits behind it instead, so the whole
+    /// photo still shows and the frame reads as one image.
     private func photo(_ image: Image, in size: CGSize) -> some View {
-        image.resizable()
-            .aspectRatio(contentMode: contentMode)
-            .frame(width: size.width, height: size.height)
+        ZStack {
+            if contentMode == .fit {
+                image.resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: size.width, height: size.height)
+                    .blur(radius: Self.backdropBlur, opaque: true)
+                    .overlay(Color.black.opacity(Self.backdropDim))
+                    .clipped()
+                    .accessibilityHidden(true)
+            }
+            image.resizable()
+                .aspectRatio(contentMode: contentMode)
+                .frame(width: size.width, height: size.height)
+        }
     }
 }
 
