@@ -24,6 +24,7 @@ struct AccountView: View {
     @State private var isDeletingAccount = false
     @State private var showingDeleteAccountConfirmation = false
     @State private var showingAnalytics = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var followerIDs: Set<UUID> = []
     @State private var followingIDs: Set<UUID> = []
     @State private var selectedFollowList: ProfileFollowList?
@@ -40,6 +41,7 @@ struct AccountView: View {
 
     private static let heroAvatarSize: CGFloat = 72
     private static let savedPageSize = 60
+    private static let analyticsRevealOffset: CGFloat = 12
 
     var body: some View {
         ScrollView {
@@ -49,8 +51,12 @@ struct AccountView: View {
                 actionButtons
                     .padding(.bottom, -12)
                 if showingAnalytics {
-                    StyleInsightsView(inline: true)
-                    WardrobeInsightsView()
+                    Group {
+                        StyleInsightsView(inline: true) { openedRoute = FitCheckRoute(id: $0) }
+                        WardrobeInsightsView()
+                    }
+                    // Slides down a touch from under the Analytics row as it fades in.
+                    .transition(.opacity.combined(with: .offset(y: -Self.analyticsRevealOffset)))
                 }
                 segmentPicker
                 AsyncStateView(isLoading: isLoading, error: error, topPadding: 20, hasLoaded: hasLoaded, retry: { await load() }) {
@@ -248,8 +254,12 @@ struct AccountView: View {
         }
     }
 
+    private func toggleAnalytics() {
+        withAnimation(Theme.animation(Theme.snap, reduceMotion: reduceMotion)) { showingAnalytics.toggle() }
+    }
+
     private var actionButtons: some View {
-        ProfileActionTabs(onAnalytics: { showingAnalytics.toggle() }, analyticsExpanded: showingAnalytics,
+        ProfileActionTabs(onAnalytics: toggleAnalytics, analyticsExpanded: showingAnalytics,
                           onWardrobe: { destination = .wardrobe }) {
             ShareLink(item: shareText) { Text("Share") }
                 .accessibilityLabel("Share profile")

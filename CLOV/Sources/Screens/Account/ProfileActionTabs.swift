@@ -13,7 +13,7 @@ struct ProfileActionTabs<ShareContent: View>: View {
     var body: some View {
         HStack(spacing: Metrics.spacing) {
             pill { share() }
-            pill {
+            pill(isActive: analyticsExpanded) {
                 Button(action: onAnalytics) { Text("Analytics") }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Analytics")
@@ -31,7 +31,8 @@ struct ProfileActionTabs<ShareContent: View>: View {
     }
 
     /// Every action shares one pill so the row reads as equal buttons.
-    private func pill<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    /// `isActive` outlines the pill in ink while the panel it opens is showing.
+    private func pill<Content: View>(isActive: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
         content()
             .font(Theme.bodyEmphasis)
             .foregroundStyle(Theme.ink)
@@ -41,7 +42,8 @@ struct ProfileActionTabs<ShareContent: View>: View {
             .frame(height: Metrics.height)
             .background(Theme.muted, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous)
-                .stroke(Theme.controlBorder, lineWidth: 1))
+                .stroke(isActive ? Theme.ink : Theme.controlBorder, lineWidth: isActive ? Metrics.activeBorder : 1))
+            .motionSafeAnimation(Theme.quick, value: isActive)
             .contentShape(RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
     }
 }
@@ -49,4 +51,5 @@ struct ProfileActionTabs<ShareContent: View>: View {
 private enum ProfileActionTabMetrics {
     static let height: CGFloat = 46
     static let spacing: CGFloat = 12
+    static let activeBorder: CGFloat = 1.5
 }

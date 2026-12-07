@@ -4,6 +4,7 @@ import SwiftUI
 /// your top look, what wins for you and your own voting, for 7 days, 30 days or all time.
 @MainActor
 struct StyleInsightsPanel: View {
+    let onOpenLook: (UUID) -> Void
     @EnvironmentObject private var appState: AppState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var range: InsightsRange = .week
@@ -11,8 +12,15 @@ struct StyleInsightsPanel: View {
     @State private var loaded: [InsightsRange: StyleInsights] = [:]
     @State private var isLoading = true
     @State private var error: String?
+    /// The range whose data was last on screen, shown (dimmed) while a new range loads
+    /// so the card keeps its size instead of collapsing to a spinner.
+    @State private var lastShownRange: InsightsRange?
 
     private static let pickerWidth: CGFloat = 168
+    private static let staleOpacity: Double = 0.5
+
+    private var displayed: StyleInsights? { loaded[range] ?? lastShownRange.flatMap { loaded[$0] } }
+    private var isShowingStale: Bool { loaded[range] == nil && displayed != nil }
 
     private struct LoadKey: Equatable {
         let revision: Int
@@ -23,19 +31,22 @@ struct StyleInsightsPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(16)
             AsyncStateView(isLoading: isLoading, error: error, topPadding: 0,
-                           hasLoaded: loaded[range] != nil, retry: { await load(range) }) {
-                if let insights = loaded[range] {
-                    StyleInsightsSections(insights: insights)
+                           hasLoaded: displayed != nil, retry: { await load(range) }) {
+                if let insights = displayed {
+                    StyleInsightsSections(insights: insights, onOpenLook: onOpenLook)
                         .padding([.horizontal, .bottom], 16)
+                        .opacity(isShowingStale ? Self.staleOpacity : 1)
+                        // Numbers roll and bars morph between ranges.
+                        .motionSafeAnimation(Theme.snap, value: insights.range)
                 }
             }
-            .padding(.bottom, loaded[range] == nil ? 16 : 0)
+            .padding(.bottom, displayed == nil ? 16 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.controlRadius)
+            RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                 .strokeBorder(Theme.line.opacity(0.14), lineWidth: 1)
                 .allowsHitTesting(false)
         }
@@ -78,6 +89,7 @@ struct StyleInsightsPanel: View {
         do {
             let insights = try await API.fetchStyleInsights(userId: appState.userId, range: requested)
             loaded = loaded.merging([requested: insights]) { _, new in new }
+            lastShownRange = requested
         } catch is CancellationError {
             return
         } catch {
