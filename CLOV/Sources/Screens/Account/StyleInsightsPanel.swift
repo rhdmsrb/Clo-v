@@ -89,10 +89,14 @@ struct StyleInsightsPanel: View {
         }
     }
 
+    /// A load for a range the user has already left must not clear the loading or error
+    /// state while the current range is still loading: a cancelled 30D load would end
+    /// `isLoading` while All loads, and the card would collapse. If the current range is
+    /// already loaded (switching back to a cached range starts no new load), it may.
     private func load(_ requested: InsightsRange) async {
         isLoading = true
         error = nil
-        defer { isLoading = false }
+        defer { if requested == range || loaded[range] != nil { isLoading = false } }
         do {
             let insights = try await API.fetchStyleInsights(userId: appState.userId, range: requested)
             loaded = loaded.merging([requested: insights]) { _, new in new }
@@ -101,6 +105,7 @@ struct StyleInsightsPanel: View {
             return
         } catch {
             Log.app.error("Loading insights failed: \(error.localizedDescription)")
+            guard requested == range else { return }
             self.error = "Couldn’t load your insights. Please try again."
         }
     }
