@@ -164,23 +164,35 @@ struct HomeFitCard: View {
 
     // MARK: Text under the photo
 
+    /// Three groups, each tight inside and spaced apart from the next: the likes and the
+    /// vote; the look thumbnails; then the words (caption, tags, comments, time).
     private func details(canVote: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.s) {
-            if let likes = PostCardContent.likesText(item.likeCount) {
-                Text(likes)
-                    .font(Theme.font(.subheadline, weight: .semibold))
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityIdentifier("feed-like-count")
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                if let likes = PostCardContent.likesText(item.likeCount) {
+                    Text(likes)
+                        .font(Theme.font(.subheadline, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityIdentifier("feed-like-count")
+                }
+                voteLine(canVote: canVote)
             }
-            voteLine(canVote: canVote)
             if photoURLs.count > 1 {
                 ThumbnailStrip(urls: photoURLs, selectedIndex: $photoIndex)
             }
+            textGroup
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private var textGroup: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             captionLine
+            // Muted, not the accent: the tags are not tappable, and the accent marks actions.
             if let tags = PostCardContent.tagsLine(occasion: item.occasion, tags: item.tags) {
                 Text(tags)
                     .font(Theme.font(.subheadline))
-                    .foregroundStyle(Theme.accentDeep)
+                    .foregroundStyle(Theme.mutedForeground)
                     .lineLimit(2)
                     .accessibilityIdentifier("feed-post-tags")
             }
@@ -195,9 +207,9 @@ struct HomeFitCard: View {
                 .font(Theme.font(.caption2))
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.mutedForeground)
+                .padding(.top, Spacing.xxs)
                 .accessibilityIdentifier("feed-post-time")
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     @ViewBuilder

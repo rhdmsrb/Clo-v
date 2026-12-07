@@ -44,6 +44,8 @@ struct FeedView: View {
     /// Posts have no card surface any more, so they need more air between them.
     private static let postSpacing = Spacing.xl
     private static let noticeDuration: Duration = .seconds(3)
+    /// Height of the soft fade under the status bar cover, so photos slide under it without a hard edge.
+    private static let statusBarFade: CGFloat = 16
 
     private var emptyFeedText: String {
         "Your feed is waiting for its first look. Post a Fit-Check to get started."
@@ -128,8 +130,9 @@ struct FeedView: View {
             .padding(.bottom, Self.cardSpacing)
         }
         .safeAreaPadding(.bottom, tabBarClearance)
-        .background(MarbleBackground().ignoresSafeArea())
-        .statusBarBackdrop()
+        // A plain canvas: the photos carry the colour, so nothing competes with them.
+        .background(Theme.background.ignoresSafeArea())
+        .statusBarBackdrop(edgeFade: Self.statusBarFade)
         .refreshable {
             await load(refreshGraph: true)
         }
@@ -183,12 +186,8 @@ struct FeedView: View {
                             Log.performance.emitEvent("First home photo displayed")
                         }
                     )
-                    // Photos run edge to edge; the card pads its own text rows.
-                    .scrollTransition(.animated(Theme.settle), axis: .vertical) { [reduceMotion] view, phase in
-                        view
-                            .opacity(reduceMotion || phase.isIdentity ? 1 : 0.6)
-                            .scaleEffect(reduceMotion || phase.isIdentity ? 1 : 0.97)
-                    }
+                    // Photos run edge to edge; the card pads its own text rows. No scroll
+                    // transition: a post entering the screen dimmed and shrunk read as disabled.
                     .onAppear { logImpression(for: item) }
                 }
                 if FeedInvite.shouldShow(postCount: visibleItems.count, hasLoaded: hasLoaded) {
@@ -638,9 +637,11 @@ struct FeedView: View {
 
 /// Covers the status bar with the screen background so scrolled content
 /// never runs under (and collides with) the clock and battery. Drawn as an
-/// overlay, so it does not change layout.
+/// overlay, so it does not change layout. `edgeFade` adds a gradient below the
+/// cover, so content meets it softly instead of at a hard line.
 private struct StatusBarBackdrop: ViewModifier {
     var color: Color = Theme.background
+    var edgeFade: CGFloat = 0
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
@@ -653,9 +654,22 @@ private struct StatusBarBackdrop: ViewModifier {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
+        // A separate overlay that stays inside the safe area, so it starts right under the
+        // cover. It reads no geometry: wrapping the cover itself in a stack that ignores the
+        // safe area made layout keep re-running.
+        .overlay(alignment: .top) {
+            if edgeFade > 0 {
+                LinearGradient(colors: [color, color.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: edgeFade)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 
 extension View {
-    func statusBarBackdrop(_ color: Color = Theme.background) -> some View { modifier(StatusBarBackdrop(color: color)) }
+    func statusBarBackdrop(_ color: Color = Theme.background, edgeFade: CGFloat = 0) -> some View {
+        modifier(StatusBarBackdrop(color: color, edgeFade: edgeFade))
+    }
 }

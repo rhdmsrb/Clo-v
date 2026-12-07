@@ -124,6 +124,7 @@
 		6E3B65D0A7FCD69D14B7B868 /* WardrobeInsightsSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 925A6E9D1D5987E7F9DBEAB7 /* WardrobeInsightsSections.swift */; };
 		6E7F1D8161842D664BE7D71D /* VoteFanUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E51862D627F6C31E8869C2AC /* VoteFanUITests.swift */; };
 		6EEBFCB510B389D47707A155 /* CarouselAutoAdvance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D31E644B26973A307CFE3A5 /* CarouselAutoAdvance.swift */; };
+		70F98DCB462CF3209C6E3921 /* SeededRandom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D14DC5E888F7A530F957177 /* SeededRandom.swift */; };
 		72D87D69F53D0F5B7E756A49 /* WardrobeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 269D9BE2C75A9D3F4498D1D2 /* WardrobeView.swift */; };
 		7365D0F1FFB82D4D4BD2C012 /* SharedComponentsLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69705CD846BB7B59E7AFF204 /* SharedComponentsLogicTests.swift */; };
 		74EC63BFE3F6462BBCD9478B /* ResultShareImageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CAF7E2C4AE73297238729C1 /* ResultShareImageTests.swift */; };
@@ -187,7 +188,6 @@
 		BC3FA1E7D29223FACE788818 /* AuthCallbackGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 221214509D8E826FEF07E9DF /* AuthCallbackGateTests.swift */; };
 		BD0A569FC332FEDA7F87D41A /* SampleData+FitChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 980AC6207E47F1C64DD802BC /* SampleData+FitChecks.swift */; };
 		BD2509009BB759D4AACAB111 /* SwipeVoteGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D297B01B02E9032A82D4BD6F /* SwipeVoteGesture.swift */; };
-		BDFD9E957CDC0E98BD52CDDD /* MarbleBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = E016BA63CA7FE89C650FFB97 /* MarbleBackground.swift */; };
 		BE8B6EF93360C3FEB5C044CC /* FeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E725A874DE9D3F0C9B4430 /* FeedView.swift */; };
 		C00B69609CEAD1B11BBE5A9A /* WeatherOutfitSuggester.swift in Sources */ = {isa = PBXBuildFile; fileRef = E87638F180C4D1A84F619433 /* WeatherOutfitSuggester.swift */; };
 		C048363B30ACC1DB230DF30E /* ExpiryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D986CB6B10E878FD1779E6A /* ExpiryTests.swift */; };
@@ -403,6 +403,7 @@
 		7A33AA8D2F4AD77EB3EDC7EC /* AuthFlowPKCETests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthFlowPKCETests.swift; sourceTree = "<group>"; };
 		7B0F1617A1A017E9447C3D62 /* PostProgressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostProgressTests.swift; sourceTree = "<group>"; };
 		7C673F6C5C47A4D69B3B534A /* SearchNoResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchNoResultsView.swift; sourceTree = "<group>"; };
+		7D14DC5E888F7A530F957177 /* SeededRandom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeededRandom.swift; sourceTree = "<group>"; };
 		7E6DB76DA8C1250DACE0AAD2 /* CLOVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLOVApp.swift; sourceTree = "<group>"; };
 		7ECD60324A97AA72679F323D /* ReelHoldToVoteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReelHoldToVoteTests.swift; sourceTree = "<group>"; };
 		7F7C94567C3F4D91EF0CAF65 /* WardrobeFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeFilterTests.swift; sourceTree = "<group>"; };
@@ -502,7 +503,6 @@
 		DEC36D63AE50078C2027C9B2 /* PagingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagingTests.swift; sourceTree = "<group>"; };
 		DF80B6770ADA0349C5E49F90 /* VoteFanSafetyMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoteFanSafetyMenu.swift; sourceTree = "<group>"; };
 		DFA6728CE76690AA838208CB /* VotingEndedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VotingEndedView.swift; sourceTree = "<group>"; };
-		E016BA63CA7FE89C650FFB97 /* MarbleBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarbleBackground.swift; sourceTree = "<group>"; };
 		E122BB9565C9C461EFFEA5EA /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		E18F2A0EA717C09413980E4F /* FriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendsView.swift; sourceTree = "<group>"; };
 		E39132D95D941DF9565339A9 /* CommentSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentSheet.swift; sourceTree = "<group>"; };
@@ -639,9 +639,9 @@
 				5BE97C2D698CC732F98485BB /* FitCard.swift */,
 				56644B936F8A4EE73A465AD8 /* FloatingIconButton.swift */,
 				236FEA7235C739988C07117F /* HudVoteControls.swift */,
-				E016BA63CA7FE89C650FFB97 /* MarbleBackground.swift */,
 				DE4A12D2A6CCF86CAAD01801 /* PaperBackground.swift */,
 				24111D39B51894DFBA21AFBC /* PrimaryPillButton.swift */,
+				7D14DC5E888F7A530F957177 /* SeededRandom.swift */,
 				6F15410F58DF839B0FC392AA /* StyleTag.swift */,
 				79BCD3D63DA62E65E1B37EF4 /* ThumbnailStrip.swift */,
 				657BF75514E93F8E5F821A76 /* VoteButtons.swift */,
@@ -1285,7 +1285,6 @@
 				54AECC3E22BAD53B79A5680E /* LocalWeatherPrompt.swift in Sources */,
 				5C6F7459F79DB3E9F806E80A /* Log.swift in Sources */,
 				8CA1D836514AAF98E9EEFAD9 /* MainTabView.swift in Sources */,
-				BDFD9E957CDC0E98BD52CDDD /* MarbleBackground.swift in Sources */,
 				D262E1D60D388594269CC5A5 /* MasonryGrid.swift in Sources */,
 				A4AB6F2DA4DC1F22FDC28FDD /* MasonryLayout.swift in Sources */,
 				66DC8DAB374ACF2DB7985363 /* Models.swift in Sources */,
@@ -1333,6 +1332,7 @@
 				05EFADFA0438FAF994B8EC12 /* SearchTopResults.swift in Sources */,
 				7F9E643458B549902E2C6A9C /* SearchVocabulary.swift in Sources */,
 				CFB391155FBF820622970391 /* SectionHeader.swift in Sources */,
+				70F98DCB462CF3209C6E3921 /* SeededRandom.swift in Sources */,
 				C3283C15AFA30F08FBF1A936 /* SessionCheckPolicy.swift in Sources */,
 				8B5189C0167ABF2E3C6450CA /* SettingsRows.swift in Sources */,
 				8A23A527A4E2E453F51E1317 /* SettingsView.swift in Sources */,

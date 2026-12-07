@@ -41,5 +41,5 @@ struct HomeHeader: View {
     HomeHeader(nickname: "maya")
         .padding(Spacing.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MarbleBackground())
+        .background(Theme.background)
 }
