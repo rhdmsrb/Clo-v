@@ -156,7 +156,10 @@ final class DesignReviewUITests: XCTestCase {
         attach(app, name: "profile-style-analytics-all")
 
         analytics.tap()
-        XCTAssertFalse(app.staticTexts["Insights"].exists)
+        // The panel fades out, so wait for it rather than checking the same frame.
+        let collapsed = expectation(for: NSPredicate(format: "exists == false"),
+                                    evaluatedWith: app.staticTexts["Insights"])
+        wait(for: [collapsed], timeout: 3)
     }
 
     func testAnalyticsReflowsAtLargeTextSize() {

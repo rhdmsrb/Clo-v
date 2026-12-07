@@ -19,9 +19,8 @@ struct MasonryGrid<Item: Identifiable, Tile: View>: View {
             ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
                 LazyVStack(spacing: spacing) {
                     ForEach(column) { item in
-                        // Tiles are half the screen wide, so they take the gentler card press.
                         Button { onTap(item) } label: { sizedTile(item) }
-                            .buttonStyle(CardPressStyle())
+                            .buttonStyle(InstantPressStyle())
                     }
                 }
                 // Equal columns even when one is empty (a single post), so a tile is
