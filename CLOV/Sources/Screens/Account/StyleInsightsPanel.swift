@@ -4,7 +4,7 @@ import SwiftUI
 /// your top look, what wins for you and your own voting, for 7 days, 30 days or all time.
 @MainActor
 struct StyleInsightsPanel: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var range: InsightsRange = .week
     /// Kept per range, so switching back shows the last result at once while it refreshes.

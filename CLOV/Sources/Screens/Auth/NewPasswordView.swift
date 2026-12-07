@@ -3,7 +3,7 @@ import Supabase
 
 /// Shown after the user follows a password-reset email link.
 struct NewPasswordView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @State private var password = ""
     @State private var error: String?
     @State private var isSaving = false

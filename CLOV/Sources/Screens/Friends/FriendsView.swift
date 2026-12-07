@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct FriendsView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @State private var query = ""
     @State private var searchResults: [AuthorInfoWithId] = []
     @State private var incoming: [FriendRequestDTO] = []

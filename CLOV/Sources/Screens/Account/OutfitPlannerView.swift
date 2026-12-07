@@ -10,7 +10,7 @@ private struct SavedLook: Codable, Identifiable {
 }
 
 struct OutfitPlannerView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @State private var selectedIDs = Set<UUID>()
     @State private var lookName = ""
     @State private var occasion = "Everyday"

@@ -15,7 +15,7 @@ struct FitCheckRoute: Hashable {
 
 struct FitCheckDetailView: View {
     let fitCheckId: UUID
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.tabBarClearance) private var tabBarClearance
 
     @State private var detail: FitCheckDetailDTO?

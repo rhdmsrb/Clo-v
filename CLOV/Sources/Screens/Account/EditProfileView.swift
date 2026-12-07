@@ -3,7 +3,7 @@
 @MainActor
 struct EditProfileView: View {
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     @State private var nickname: String
     @State private var styles: Set<String>

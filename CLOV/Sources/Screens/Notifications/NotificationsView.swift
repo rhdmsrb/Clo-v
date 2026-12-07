@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct NotificationsView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.tabBarClearance) private var tabBarClearance
     let onUnreadCountChanged: (Int) -> Void
 

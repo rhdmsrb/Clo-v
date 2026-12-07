@@ -8,7 +8,7 @@ struct GroupDetailView: View {
     var groupName: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     @State private var group: FashionGroup?
     @State private var members: [GroupMemberDisplay] = []

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct GroupsView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     /// True when pushed inside another NavigationStack (e.g. from Profile).
     /// As a tab root (default) the view owns its NavigationStack.

@@ -4,7 +4,7 @@ import AuthenticationServices
 import CryptoKit
 
 struct AuthView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     private enum Mode {
         case welcome, signIn, signUp

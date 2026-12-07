@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct VotingPhotoGridView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     private let incomingCounts: [UUID: Int]
     private let incomingTotal: Int
     private let incomingVote: UUID?

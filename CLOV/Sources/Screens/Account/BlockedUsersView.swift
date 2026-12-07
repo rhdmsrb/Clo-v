@@ -3,7 +3,7 @@ import SwiftUI
 /// People the user has blocked, with a way to lift each block.
 @MainActor
 struct BlockedUsersView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     @State private var people: [BlockedUser] = []
     @State private var isLoading = true

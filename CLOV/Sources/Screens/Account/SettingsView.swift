@@ -4,7 +4,7 @@ import UserNotifications
 /// Everything about the account and the app in one place: who you are,
 /// how the app looks, notifications, privacy, and signing out.
 struct SettingsView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
