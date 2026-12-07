@@ -137,20 +137,8 @@ struct VotingPhotoGridView: View {
     }
 
     private var content: some View {
+        // The screen above shows the prompt as its title; `prompt` still feeds the share picture.
         VStack(alignment: .leading, spacing: Self.sectionSpacing) {
-            Text(revealed ? "THE RESULT" : "MAKE YOUR PICK")
-                .font(Theme.micro)
-                .tracking(1.4)
-                .foregroundStyle(Theme.accentDeep)
-                .accessibilityAddTraits(.isHeader)
-
-            if let prompt, !prompt.isEmpty {
-                Text(prompt)
-                    .font(Theme.bodyEmphasis)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
             tileLayout
                 .overlay {
                     if celebration != nil, !reduceMotion {
@@ -269,17 +257,10 @@ struct VotingPhotoGridView: View {
     }
 
     private var voteSummary: some View {
-        HStack(spacing: 6) {
-            if !canVote {
-                Text("YOUR FIT-CHECK").font(Theme.micro).tracking(1.1)
-                Text("·").accessibilityHidden(true)
-            }
-            Text(total == 1 ? "1 person has voted" : "\(total) people have voted")
-                .font(Theme.microMedium)
-        }
-        .foregroundStyle(Theme.mutedForeground)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        Text(total == 1 ? "1 person has voted" : "\(total) people have voted")
+            .font(Theme.caption)
+            .foregroundStyle(Theme.mutedForeground)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func tile(for photo: FitCheckPhoto) -> some View {
