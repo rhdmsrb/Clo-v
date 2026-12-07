@@ -38,7 +38,11 @@ struct FitCheckDetailView: View {
 
     private static let pagePadding: CGFloat = 20
     private static let sectionSpacing: CGFloat = 20
-    private static let displayMinScale: CGFloat = 0.7
+    private static let titleSize: CGFloat = 30
+    private static let eyebrowTracking: CGFloat = 1.2
+    private static let authorAvatarSize: CGFloat = 40
+    private static let commentAvatarSize: CGFloat = 32
+    private static let statusDotSize: CGFloat = 6
     private static let contentFade = Animation.easeOut(duration: 0.2)
 
     var body: some View {
@@ -70,8 +74,10 @@ struct FitCheckDetailView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
+                        .foregroundStyle(Theme.ink)
                 }
+                .tint(Theme.ink)
                 .accessibilityLabel("Report or block")
             }
         }
@@ -98,39 +104,82 @@ struct FitCheckDetailView: View {
 
     // MARK: Sections
 
+    /// Author and status, then the question, then the looks: the photos land on the
+    /// first screen. Each fact appears once (status in the author row, the tally on
+    /// the tiles, one share).
     @ViewBuilder
     private func loadedContent(_ detail: FitCheckDetailDTO) -> some View {
         let expired = isExpired(detail.expiresAt)
-        header(detail, expired: expired)
-        creatorRow(detail)
-        statusStrip(for: detail, expired: expired)
-        if let summary = heroSummary(detail, expired: expired) { summary }
-
-        if expired || detail.status == "archived" {
-            wornChoice(detail)
-        }
-        if expired {
-            if detail.creatorId == appState.userId {
-                Text("Voting has ended. Your results are saved here for you.")
-                    .font(Theme.bodyEmphasis)
-                    .foregroundStyle(Theme.mutedForeground)
-                votingSection(detail, myVote: nil)
-            } else {
-                VotingEndedView()
-            }
+        let isClosed = expired || detail.status == "archived"
+        let isCreator = detail.creatorId == appState.userId
+        authorRow(detail, isClosed: isClosed, isCreator: isCreator)
+        headline(detail)
+        if isClosed { wornChoice(detail) }
+        if expired && !isCreator {
+            VotingEndedView()
         } else {
-            if let caption = detail.caption, !caption.isEmpty {
-                Text(caption).font(Theme.bodyEmphasis).foregroundStyle(Theme.mutedForeground)
-            }
-            votingSection(detail, myVote: myVote)
-            if detail.status == "archived" {
-                Text("This Fit-Check has ended — voting is closed.")
-                    .font(Theme.caption)
-                    .foregroundStyle(Theme.mutedForeground)
-                    .frame(maxWidth: .infinity)
-            }
-            commentsSection
+            votingSection(detail, myVote: expired ? nil : myVote)
         }
+        if !expired { commentsSection }
+    }
+
+    private func authorRow(_ detail: FitCheckDetailDTO, isClosed: Bool, isCreator: Bool) -> some View {
+        HStack(spacing: Spacing.sm) {
+            AvatarView(url: detail.profiles?.avatarUrl, nickname: detail.profiles?.nickname, size: Self.authorAvatarSize)
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(detail.profiles?.nickname ?? "Someone")
+                    .font(Theme.bodyEmphasis)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                statusLine(detail, isClosed: isClosed)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: Spacing.s)
+            if FitCheckDetailText.showsLinkShare(isClosed: isClosed, isCreator: isCreator, hasVoted: myVote != nil,
+                                                 totalVotes: totalVotes, isPublic: detail.isPublic == true) {
+                ShareLinkButton(fitCheckId: detail.id, title: "Share Fit-Check", summary: shareSummary)
+            }
+        }
+    }
+
+    private func statusLine(_ detail: FitCheckDetailDTO, isClosed: Bool) -> some View {
+        HStack(spacing: Spacing.xs + 2) {
+            Circle()
+                .fill(isClosed ? Theme.mutedForeground : Theme.win)
+                .frame(width: Self.statusDotSize, height: Self.statusDotSize)
+                .accessibilityHidden(true)
+            Text(FitCheckDetailText.status(isClosed: isClosed, expiresAt: detail.expiresAt))
+        }
+        .font(Theme.caption)
+        .foregroundStyle(Theme.mutedForeground)
+    }
+
+    /// The post's own question is the page title; the occasion sits above it.
+    private func headline(_ detail: FitCheckDetailDTO) -> some View {
+        let text = FitCheckDetailText.headline(votePrompt: detail.votePrompt, caption: detail.caption,
+                                               occasion: detail.occasion)
+        return VStack(alignment: .leading, spacing: Spacing.xs + 2) {
+            if let occasion = detail.occasion?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !occasion.isEmpty, occasion != text.title {
+                Text(occasion.uppercased())
+                    .font(Theme.micro)
+                    .tracking(Self.eyebrowTracking)
+                    .foregroundStyle(Theme.mutedForeground)
+            }
+            Text(text.title)
+                .font(Theme.editorialFont(size: Self.titleSize, relativeTo: .title))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .accessibilityAddTraits(.isHeader)
+            if let body = text.body {
+                Text(body)
+                    .font(Theme.body)
+                    .foregroundStyle(Theme.mutedForeground)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -164,6 +213,7 @@ struct FitCheckDetailView: View {
         if let choiceError { Text(choiceError).font(Theme.caption) }
     }
 
+    /// Sits straight on the page: no card around the looks.
     private func votingSection(_ detail: FitCheckDetailDTO, myVote: UUID?) -> some View {
         VotingPhotoGridView(
             fitCheckId: detail.id,
@@ -178,122 +228,55 @@ struct FitCheckDetailView: View {
             prompt: detail.votePrompt,
             isPublicPost: detail.isPublic == true
         )
-        .elevatedCard()
-    }
-
-    private func header(_ detail: FitCheckDetailDTO, expired: Bool) -> some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("FIT CHECK / \((expired ? "ENDED" : detail.status).uppercased())")
-                    .font(Theme.micro)
-                    .tracking(1.4)
-                    .foregroundStyle(Theme.accentDeep)
-                Text("The edit")
-                    .font(Theme.editorialFont(size: 40))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(Self.displayMinScale)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Spacer()
-            if !expired {
-                ShareLinkButton(fitCheckId: detail.id, title: "Share Fit-Check", summary: shareSummary)
-            }
-        }
-    }
-
-    private func creatorRow(_ detail: FitCheckDetailDTO) -> some View {
-        HStack(spacing: 10) {
-            AvatarView(url: detail.profiles?.avatarUrl, nickname: detail.profiles?.nickname, size: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(detail.profiles?.nickname ?? "Someone")
-                    .font(Theme.bodyEmphasis)
-                    .foregroundStyle(Theme.ink)
-                Text("From the circle")
-                    .font(Theme.micro)
-                    .foregroundStyle(Theme.mutedForeground)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// Winner summary. Only shown when the result is visible to this viewer,
-    /// so it never spoils an undecided vote.
-    private func heroSummary(_ detail: FitCheckDetailDTO, expired: Bool) -> AnyView? {
-        let isCreator = detail.creatorId == appState.userId
-        guard totalVotes > 0, isCreator || (!expired && myVote != nil) else { return nil }
-        let leading = voteCounts.values.max() ?? 0
-        let percent = Int((Double(leading) / Double(totalVotes) * 100).rounded())
-        let card = HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("\(percent)%")
-                .font(Theme.editorialFont(size: 44))
-                .lineLimit(1)
-                .minimumScaleFactor(Self.displayMinScale)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            VStack(alignment: .leading, spacing: 2) {
-                Label("Leading look", systemImage: "crown.fill").font(Theme.label)
-                Text("\(totalVotes) \(totalVotes == 1 ? "vote" : "votes")").font(Theme.caption)
-            }
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(Color.white)
-        .padding(Self.pagePadding)
-        .background(Theme.heroGradient, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .layeredShadow()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Leading look has \(percent) percent of \(totalVotes) \(totalVotes == 1 ? "vote" : "votes")")
-        return AnyView(card)
     }
 
     private var commentsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Notes from the circle")
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            Divider()
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+                Text("Notes from the circle")
+                    .font(Theme.headline)
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                if !comments.isEmpty {
+                    Text("\(comments.count)")
+                        .font(Theme.caption)
+                        .foregroundStyle(Theme.mutedForeground)
+                }
+            }
             if comments.isEmpty {
                 Text("No comments yet — vote to leave the first one.")
-                    .font(Theme.bodyEmphasis)
+                    .font(Theme.body)
                     .foregroundStyle(Theme.mutedForeground)
             } else {
                 ForEach(comments) { comment in commentRow(comment) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .elevatedCard()
     }
 
+    /// Name small and bold, the note in regular body text: the note is what you read.
     private func commentRow(_ comment: CommentDTO) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            AvatarView(url: comment.profiles?.avatarUrl, nickname: comment.profiles?.nickname, size: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(comment.profiles?.nickname ?? "Someone")
-                    .font(Theme.micro)
+        HStack(alignment: .top, spacing: Spacing.sm) {
+            AvatarView(url: comment.profiles?.avatarUrl, nickname: comment.profiles?.nickname,
+                       size: Self.commentAvatarSize)
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                HStack(spacing: Spacing.xs + 2) {
+                    Text(comment.profiles?.nickname ?? "Someone")
+                        .font(Theme.font(.footnote, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                    Text(comment.createdAt.formatted(.relative(presentation: .named)))
+                        .font(Theme.font(.footnote))
+                        .foregroundStyle(Theme.mutedForeground)
+                }
+                .lineLimit(1)
+                Text(comment.body)
+                    .font(Theme.body)
                     .foregroundStyle(Theme.ink)
-                Text(comment.body).font(Theme.bodyEmphasis).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(Theme.muted, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-
-    private func statusStrip(for detail: FitCheckDetailDTO, expired: Bool) -> some View {
-        HStack {
-            Label(expired ? "Closed" : "Open for votes", systemImage: expired ? "lock.fill" : "circle.fill")
-                .font(Theme.label)
-            Spacer()
-            if let expiresAt = detail.expiresAt, !expired {
-                Text(RelativeDateTimeFormatter().localizedString(for: expiresAt, relativeTo: Date()))
-                    .font(Theme.caption)
-            } else {
-                Text("\(totalVotes) \(totalVotes == 1 ? "vote" : "votes")")
-                    .font(Theme.caption)
-            }
-        }
-        .foregroundStyle(Theme.accentForeground)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Theme.accent, in: Capsule())
         .accessibilityElement(children: .combine)
     }
 
@@ -351,5 +334,46 @@ struct FitCheckDetailView: View {
         } catch {
             safetyMessage = "We couldn't block this creator. Please try again."
         }
+    }
+}
+
+/// Wording for the detail screen's header, kept out of the view so it is unit tested.
+enum FitCheckDetailText {
+    struct Headline: Equatable {
+        let title: String
+        let body: String?
+    }
+
+    /// The vote prompt is the title and the caption the body; without a prompt the
+    /// caption becomes the title, then the occasion, then the generic fallback.
+    static func headline(votePrompt: String?, caption: String?, occasion: String?) -> Headline {
+        let prompt = nonEmpty(votePrompt)
+        let captionText = nonEmpty(caption)
+        if let prompt {
+            let repeats = captionText?.lowercased() == prompt.lowercased()
+            return Headline(title: prompt, body: repeats ? nil : captionText)
+        }
+        if let captionText { return Headline(title: captionText, body: nil) }
+        return Headline(title: PostCardContent.title(votePrompt: nil, occasion: occasion), body: nil)
+    }
+
+    static func status(isClosed: Bool, expiresAt: Date?, now: Date = .now) -> String {
+        if isClosed { return "Closed" }
+        guard let expiresAt, expiresAt > now else { return "Live" }
+        return "Live · ends \(expiresAt.formatted(.relative(presentation: .named)))"
+    }
+
+    /// The link share hides when the grid already offers the result-picture share
+    /// (result visible to this viewer, votes in, and theirs to export), so there is one share.
+    static func showsLinkShare(isClosed: Bool, isCreator: Bool, hasVoted: Bool,
+                               totalVotes: Int, isPublic: Bool) -> Bool {
+        guard !isClosed else { return false }
+        let resultShareShown = (isCreator || hasVoted) && totalVotes > 0 && (isCreator || isPublic)
+        return !resultShareShown
+    }
+
+    private static func nonEmpty(_ text: String?) -> String? {
+        let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
