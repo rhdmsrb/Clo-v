@@ -167,22 +167,42 @@ struct PhotoSlotView: View {
                 cropRequest = nil
             }
         }
-        .onChange(of: state.item) { _, newItem in
-            Task {
-                pickError = nil
-                guard let newItem else { return }
-                do {
-                    let loaded = try await newItem.loadImage().normalizedOrientation()
-                    state.original = loaded
-                    state.image = loaded
-                    state.cropRect = nil
-                    state.item = nil
-                } catch {
-                    Log.app.error("Photo pick failed: \(error.localizedDescription)")
-                    pickError = error.localizedDescription
-                }
-            }
+        // Keyed on the pick, so choosing another photo cancels a load still in flight
+        // and an older, slower photo can never land on top of the newer one.
+        .task(id: state.item) { await loadPickedPhoto() }
+    }
+
+    private func loadPickedPhoto() async {
+        guard let item = state.item else { return }
+        pickError = nil
+        do {
+            let loaded = try await Self.prepared(item.loadImage())
+            guard !Task.isCancelled else { return }
+            state.original = loaded
+            state.image = loaded
+            state.cropRect = nil
+            state.item = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            Log.app.error("Photo pick failed: \(error.localizedDescription)")
+            pickError = friendlyMessage(for: error, fallback: Self.pickFailure)
         }
+    }
+
+    private static let pickFailure = "We couldn’t read that photo. Please pick a different one."
+    /// Longest side, in pixels, kept for a picked photo. Uploads go out at 1600, so this
+    /// leaves room to crop while holding a fraction of a camera original in memory.
+    static let pickedMaxDimension: CGFloat = 2048
+
+    /// Shrinks and uprights a picked photo off the main thread. Resizing first means a
+    /// camera original is redrawn once, at the smaller size; the redraw also applies the
+    /// orientation, and the second step only touches photos that were already small.
+    static func prepared(_ image: UIImage) async -> UIImage {
+        await Task.detached(priority: .userInitiated) {
+            image.resized(maxDimension: pickedMaxDimension).normalizedOrientation()
+        }.value
     }
 
     private var emptyTile: some View {
