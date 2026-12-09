@@ -7,7 +7,7 @@
 /// the "Voting has ended" and error states.
 struct FitCheckVoteLoader: View {
     let fitCheckId: UUID
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     private enum Phase {
         case loading

@@ -6,7 +6,7 @@ private let styleOptions = [
 ]
 
 struct OnboardingView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     @State private var nickname = ""
     @State private var selectedStyles: Set<String> = []

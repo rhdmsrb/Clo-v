@@ -6,7 +6,7 @@ import Charts
 /// Shown inline in the profile's Analytics panel, under Style momentum.
 @MainActor
 struct WardrobeInsightsView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var items: [WardrobeItem] = []
     @State private var isLoading = true

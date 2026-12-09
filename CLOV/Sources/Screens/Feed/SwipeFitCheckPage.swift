@@ -11,7 +11,7 @@ struct SwipeFitCheckPage: View {
     let onImpression: () -> Void
     let onVoteChange: ((UUID?, Int) -> Void)?
 
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var model: ReelVoteModel
@@ -88,7 +88,7 @@ struct SwipeFitCheckPage: View {
         .sheet(isPresented: $showComments) {
             CommentThreadSheet(fitCheckId: item.id, photoURLs: model.photos.map(\.imageUrl),
                                voterId: voterId, canComment: !model.isEnded)
-                .environmentObject(appState)
+                .environment(appState)
         }
         .confirmationDialog("Why are you reporting this?", isPresented: $showingReportReasons, titleVisibility: .visible) {
             ForEach(ReportReason.all) { reason in

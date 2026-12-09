@@ -5,7 +5,7 @@ import SwiftUI
 /// Tapping the bar enters search mode (Cancel leaves it): with nothing typed it
 /// shows recent searches and trending tags. Tapping a tile opens the vote screen.
 struct SearchExploreView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @State private var query = ""
     @State private var results: [FeedItemDTO] = []
     @State private var pager = ExplorePager()

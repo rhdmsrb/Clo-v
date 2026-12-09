@@ -3,7 +3,7 @@ import SwiftUI
 /// A friend's (or any person's) public profile: ID, follower/following counts,
 /// mutual friends, and the styles they like.
 struct FriendProfileView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     let person: AuthorInfoWithId
 
     @State private var profile: Profile?

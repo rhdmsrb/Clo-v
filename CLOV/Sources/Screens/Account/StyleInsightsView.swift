@@ -3,7 +3,7 @@
 @MainActor
 struct StyleInsightsView: View {
     var inline = false
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @State private var report: WeeklyStyleReport?
     @State private var isLoading = true
     @State private var hasLoaded = false

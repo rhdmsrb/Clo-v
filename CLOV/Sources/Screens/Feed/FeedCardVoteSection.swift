@@ -28,7 +28,7 @@ struct FeedCardVoteSection<Photos: View>: View {
     let onVoteChange: (UUID?) -> Void
     @ViewBuilder let photos: (PhotoVoteAction) -> Photos
 
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model: ReelVoteModel
 

@@ -28,7 +28,7 @@ struct HomeFitCard: View {
     let onVoteChange: (UUID?, Int) -> Void
     var onPhotoDisplay: (() -> Void)? = nil
 
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model: ReelVoteModel
     @State private var photoIndex = 0

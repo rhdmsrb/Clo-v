@@ -9,7 +9,7 @@ struct GroupAddSheet: View {
     }
 
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     let initialMode: Mode
     let onChanged: () async -> Void

@@ -16,7 +16,7 @@ struct VoteFanScreen: View {
     /// Reports a save or unsave the server confirmed, so the feed card's bookmark matches.
     let onBookmarkChange: ((Bool) -> Void)?
 
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.setTabBarHidden) private var setTabBarHidden
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

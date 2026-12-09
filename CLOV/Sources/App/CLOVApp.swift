@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct CLOVApp: App {
-    @StateObject private var appState = AppState()
+    @State private var appState = AppState()
     @UIApplicationDelegateAdaptor(CLOVAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
     @State private var hasAskedForPush = false
@@ -12,7 +12,7 @@ struct CLOVApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environmentObject(appState)
+                .environment(appState)
                 .environment(\.paletteID, paletteID)
                 .preferredColorScheme(AppearanceMode(rawValue: colorSchemeRaw)?.colorScheme)
                 .tint(Theme.accentSecondary)
@@ -88,7 +88,7 @@ struct CLOVApp: App {
 }
 
 struct RootView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if DEBUG
     @State private var didRunDebugHooks = false

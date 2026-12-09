@@ -1,11 +1,15 @@
 import Foundation
+import Observation
 import Supabase
 
+/// Observable, not ObservableObject: views redraw only when a property they read
+/// changes, rather than every subscriber (all four tabs stay mounted) on any change.
 @MainActor
-final class AppState: ObservableObject {
+@Observable
+final class AppState {
     /// Invalidates visible lists after successful content mutations.
-    @Published private(set) var contentRevision = 0
-    @Published private(set) var homeFeedRevision = 0
+    private(set) var contentRevision = 0
+    private(set) var homeFeedRevision = 0
 
     /// Local vote updates still invalidate other screens that show engagement.
     func contentDidChange(reloadHomeFeed: Bool = true) {
@@ -13,24 +17,24 @@ final class AppState: ObservableObject {
         contentRevision += 1
     }
 
-    @Published var session: Session?
-    @Published var profile: Profile?
-    @Published var isBootstrapping = true
-    @Published private(set) var isLoadingProfile = false
-    @Published private(set) var profileLoadError: String?
+    var session: Session?
+    var profile: Profile?
+    var isBootstrapping = true
+    private(set) var isLoadingProfile = false
+    private(set) var profileLoadError: String?
     #if DEBUG
-    @Published private(set) var profileLoadDebugError: String?
+    private(set) var profileLoadDebugError: String?
     #endif
     /// True after the user opens a password-reset link; RootView shows
     /// NewPasswordView until a new password is saved or they back out.
-    @Published var isRecoveringPassword = false
-    private var lastSessionCheck: Date?
+    var isRecoveringPassword = false
+    @ObservationIgnored private var lastSessionCheck: Date?
 
     /// Set from a `clov://vote/<id>` link (see .onOpenURL in CLOVApp) —
     /// MainTabView presents FitCheckDetailView for it. Not in the
     /// original CLAUDE.md scope; added on request alongside the
     /// per-post share link.
-    @Published var deepLinkFitCheckId: UUID?
+    var deepLinkFitCheckId: UUID?
 
     // Only a real Supabase session can authorize backend writes.
     var isSignedIn: Bool { session != nil }
@@ -42,7 +46,7 @@ final class AppState: ObservableObject {
     /// Last user id seen on a session. In-flight tasks and view bodies can
     /// outlive sign-out by a frame; they keep the old id (the server rejects
     /// the request without a session) instead of crashing the app.
-    private var lastKnownUserId: UUID?
+    @ObservationIgnored private var lastKnownUserId: UUID?
 
     /// Meaningful only while `isSignedIn`. Every screen that reads this is
     /// behind RootView's sign-in gate.

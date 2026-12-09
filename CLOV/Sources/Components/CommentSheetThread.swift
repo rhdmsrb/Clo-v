@@ -9,7 +9,7 @@ struct CommentThreadSheet: View {
     let canComment: Bool
     var onPosted: (([CommentDTO]?) -> Void)? = nil
 
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @State private var comments: [CommentDTO] = []
     @State private var isLoading = true

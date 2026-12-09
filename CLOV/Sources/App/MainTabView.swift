@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct MainTabView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @State private var tab: MainTab = .feed
     /// Tabs are mounted lazily on first visit so hidden tabs never load data
     /// the user hasn't asked for; once mounted they keep their state.

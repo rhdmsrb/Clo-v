@@ -7,7 +7,7 @@ struct CreateFitCheckView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     @State private var model: CreateWizardModel
     @State private var slots: [PhotoSlotState] = [.init(), .init()]

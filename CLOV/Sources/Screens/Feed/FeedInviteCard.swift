@@ -5,7 +5,7 @@ import SwiftUI
 struct FeedInviteCard: View {
     let onFindFriends: () -> Void
 
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @State private var accountCode: String?
 
     private static let padding: CGFloat = 20

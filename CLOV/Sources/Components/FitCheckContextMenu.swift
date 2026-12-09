@@ -59,7 +59,7 @@ private struct FitCheckSafetyDialogs: ViewModifier {
     @Binding var showingBlockConfirmation: Bool
     @Binding var safetyMessage: String?
 
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     func body(content: Content) -> some View {
         content

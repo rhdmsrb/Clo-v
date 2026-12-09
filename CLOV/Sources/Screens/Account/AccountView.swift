@@ -8,7 +8,7 @@ private enum ProfileDestination: Hashable {
 
 @MainActor
 struct AccountView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.isTabActive) private var isTabActive
     @Environment(\.scenePhase) private var scenePhase
@@ -91,7 +91,7 @@ struct AccountView: View {
         }
         .sheet(item: $selectedFollowList) { list in
             ProfileFollowListView(userId: appState.userId, initialList: list)
-                .environmentObject(appState)
+                .environment(appState)
         }
         .modifier(ProfileConfirmations(
             showDeleteAccount: $showingDeleteAccountConfirmation,

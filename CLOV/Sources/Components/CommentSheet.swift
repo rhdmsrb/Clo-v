@@ -7,7 +7,7 @@ enum VoteReason {
 
 /// Post-vote sheet asking why the voter picked a look.
 struct CommentSheet: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     let fitCheckId: UUID
     let photoId: UUID

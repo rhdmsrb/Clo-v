@@ -2,7 +2,7 @@ import SwiftUI
 import PhotosUI
 
 struct WardrobeView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @State private var items: [WardrobeItem] = []
     @State private var filter = WardrobeFilter()
     @State private var isLoading = true
@@ -410,7 +410,7 @@ struct WardrobePhoto: View {
 
 struct AddWardrobeItemView: View {
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     let onSaved: () async -> Void
     let item: WardrobeItem?
     @State private var photoItem: PhotosPickerItem?

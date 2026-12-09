@@ -9,7 +9,7 @@ enum ProfileFollowList: String, Identifiable {
 
 @MainActor
 struct ProfileFollowListView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
 
     let userId: UUID
