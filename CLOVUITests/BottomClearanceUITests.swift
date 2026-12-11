@@ -70,7 +70,7 @@ final class BottomClearanceUITests: XCTestCase {
 
     private func launchApp() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["--uiTestSampleData"]
+        app.launchArguments += ["--uiTestSampleData", "--uiTestFeedLayout=list"]
         app.launch()
         XCTAssertTrue(app.buttons["accountTab"].waitForExistence(timeout: 15))
         return app
