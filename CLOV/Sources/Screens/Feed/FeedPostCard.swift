@@ -23,8 +23,9 @@ struct FeedPostCard: View {
     @State private var photoIndex = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Leaves room for the prompt and Compare looks around the photo.
-    private static let photoAspectRatio: CGFloat = 5.0 / 6.0
+    /// Matches the 3:4 upload crop (`PhotoCropView`) so photos fill the frame edge to
+    /// edge. Older or differently shaped photos get the carousel's blurred backdrop.
+    private static let photoAspectRatio: CGFloat = 3.0 / 4.0
     private static let descriptionLineLimit = 2
     /// Side inset for text; the photo itself spans the full width.
     private static let textInset: CGFloat = 16

@@ -4,6 +4,7 @@ import SwiftUI
 /// your top look, what wins for you and your own voting, for 7 days, 30 days or all time.
 @MainActor
 struct StyleInsightsPanel: View {
+    let onOpenLook: (UUID) -> Void
     @EnvironmentObject private var appState: AppState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var range: InsightsRange = .week
@@ -36,21 +37,23 @@ struct StyleInsightsPanel: View {
             AsyncStateView(isLoading: isLoading, error: error, topPadding: 0,
                            hasLoaded: displayed != nil, retry: { await load(range) }) {
                 if let insights = displayed {
-                    StyleInsightsSections(insights: insights)
+                    StyleInsightsSections(insights: insights, onOpenLook: onOpenLook)
                         .padding([.horizontal, .bottom], 16)
                         .opacity(isStale ? Self.staleOpacity : 1)
                         .allowsHitTesting(!isStale)
                         .accessibilityHidden(isStale)
                         .motionSafeAnimation(Theme.quick, value: isStale)
+                        // Numbers roll and bars morph between ranges.
+                        .motionSafeAnimation(Theme.snap, value: insights.range)
                 }
             }
             .padding(.bottom, displayed == nil ? 16 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.controlRadius)
+            RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                 .strokeBorder(Theme.line.opacity(0.14), lineWidth: 1)
                 .allowsHitTesting(false)
         }

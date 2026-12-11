@@ -55,7 +55,7 @@ struct AccountView: View {
                     .padding(.bottom, -12)
                 if showingAnalytics {
                     VStack(alignment: .leading, spacing: 20) {
-                        StyleInsightsView(inline: true)
+                        StyleInsightsView(inline: true) { openedRoute = FitCheckRoute(id: $0) }
                         WardrobeInsightsView()
                     }
                     .transition(Self.analyticsTransition)

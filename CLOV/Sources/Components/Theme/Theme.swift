@@ -113,3 +113,51 @@ extension View {
         modifier(MotionSafeAnimation(animation: animation, value: value))
     }
 }
+
+// MARK: - Zoom navigation transition
+
+/// Marks a view as the place a pushed screen zooms out of (iOS 18+).
+private struct ZoomTransitionSource: ViewModifier {
+    let id: AnyHashable
+    let namespace: Namespace.ID
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.matchedTransitionSource(id: id, in: namespace) { source in
+                source.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Pushes by zooming out of the matching source, and lets a swipe down close the
+/// screen back into it. iOS 17 and Reduce Motion keep the standard push.
+private struct ZoomNavigationTransition: ViewModifier {
+    let sourceID: AnyHashable
+    let namespace: Namespace.ID
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), !reduceMotion {
+            content.navigationTransition(.zoom(sourceID: sourceID, in: namespace))
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Pair with `zoomNavigationTransition(sourceID:in:)` on the pushed screen.
+    func zoomTransitionSource(id: some Hashable, in namespace: Namespace.ID, cornerRadius: CGFloat) -> some View {
+        modifier(ZoomTransitionSource(id: AnyHashable(id), namespace: namespace, cornerRadius: cornerRadius))
+    }
+
+    /// Apply only where a matching source is on screen (a tapped tile or card), not to
+    /// routes that arrive from links.
+    func zoomNavigationTransition(sourceID: some Hashable, in namespace: Namespace.ID) -> some View {
+        modifier(ZoomNavigationTransition(sourceID: AnyHashable(sourceID), namespace: namespace))
+    }
+}

@@ -3,6 +3,7 @@ import SwiftUI
 /// The body of the Insights card: votes and bars, top look, what wins, and your voting.
 struct StyleInsightsSections: View {
     let insights: StyleInsights
+    let onOpenLook: (UUID) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private static let thumbSize = CGSize(width: 48, height: 60)
@@ -27,6 +28,7 @@ struct StyleInsightsSections: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(insights.votesReceived.formatted())
+                        .contentTransition(.numericText(value: Double(insights.votesReceived)))
                         .font(Theme.editorialFont(size: 34, relativeTo: .title))
                         .monospacedDigit()
                         .foregroundStyle(Theme.ink)
@@ -76,12 +78,12 @@ struct StyleInsightsSections: View {
     private func topLookSection(_ look: StyleInsights.TopLook) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionTitle("Your top look")
-            NavigationLink {
-                ProfilePostView(fitCheckId: look.fitCheckId)
-            } label: {
+            // A callback, not NavigationLink(destination:): the profile's stack uses
+            // navigationDestination, and mixing the two styles misbehaves.
+            Button { onOpenLook(look.fitCheckId) } label: {
                 topLookRow(look)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CardPressStyle())
             .accessibilityHint("Opens this look")
             .accessibilityIdentifier("profile.analytics.topLook")
         }
@@ -160,6 +162,7 @@ struct StyleInsightsSections: View {
 
     private func voteCountText(_ count: Int) -> some View {
         Text(count.formatted())
+            .contentTransition(.numericText(value: Double(count)))
             .font(Theme.label)
             .monospacedDigit()
             .foregroundStyle(Theme.ink)
@@ -193,7 +196,7 @@ struct StyleInsightsSections: View {
 
     private func votingDot(isFilled: Bool) -> some View {
         Circle()
-            .fill(isFilled ? Theme.accentDeep : Color.clear)
+            .fill(isFilled ? Theme.accent : Color.clear)
             .overlay(Circle().strokeBorder(isFilled ? Color.clear : Theme.controlBorder, lineWidth: 1.5))
             .frame(width: Self.dotSize, height: Self.dotSize)
     }
