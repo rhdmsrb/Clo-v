@@ -32,7 +32,7 @@ final class VoteFanUITests: XCTestCase {
     /// The Vote button under the photo votes without leaving the feed, then Undo brings it back.
     func testVotePillVotesWithoutLeavingFeed() {
         let app = XCUIApplication()
-        app.launchArguments = [Self.sampleDataArgument]
+        app.launchArguments = [Self.sampleDataArgument, "--uiTestFeedLayout=list"]
         app.launch()
         let vote = app.buttons["feed-vote-hero"].firstMatch
         XCTAssertTrue(vote.waitForExistence(timeout: 15))
@@ -54,7 +54,7 @@ final class VoteFanUITests: XCTestCase {
     /// and the Undo beside it takes the vote back so the viewer can re-pick.
     func testVotedBlockShowsTheShareAndUndoTakesTheVoteBack() {
         let app = XCUIApplication()
-        app.launchArguments = [Self.sampleDataArgument]
+        app.launchArguments = [Self.sampleDataArgument, "--uiTestFeedLayout=list"]
         app.launch()
         // Scoped to one post: other sample posts (already voted, ended) show their own results.
         let card = mayasCard(in: app)
@@ -79,7 +79,7 @@ final class VoteFanUITests: XCTestCase {
 
     func testQuickPostRequiresAnAudienceChoice() {
         let app = XCUIApplication()
-        app.launchArguments = [Self.sampleDataArgument, "--uiTestCreatePhotos"]
+        app.launchArguments = [Self.sampleDataArgument, "--uiTestFeedLayout=list", "--uiTestCreatePhotos"]
         app.launch()
         app.buttons["tabPlusButton"].tap()
         app.buttons["createNextButton"].tap()
@@ -106,7 +106,7 @@ final class VoteFanUITests: XCTestCase {
 
     func testLandscapePhotoFillsTheFeedCardWithoutBars() throws {
         let app = XCUIApplication()
-        app.launchArguments += [Self.sampleDataArgument, "--uiTestWidePhoto"]
+        app.launchArguments += [Self.sampleDataArgument, "--uiTestFeedLayout=list", "--uiTestWidePhoto"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["feed-post-card"].firstMatch.waitForExistence(timeout: 15))
         let carousel = app.descendants(matching: .any)["feed-photo-carousel"].firstMatch
@@ -217,7 +217,7 @@ final class VoteFanUITests: XCTestCase {
     /// Voting happens on the post itself: press and hold the photo, see the results with Undo, take it back.
     func testHoldingThePhotoOnTheFeedCardShowsResultsThenUndoBringsBackTheHint() throws {
         let app = XCUIApplication()
-        app.launchArguments += [Self.sampleDataArgument]
+        app.launchArguments += [Self.sampleDataArgument, "--uiTestFeedLayout=list"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["feed-post-card"].firstMatch.waitForExistence(timeout: 15), "feed never appeared")
         let card = app.descendants(matching: .any)
@@ -256,7 +256,7 @@ final class VoteFanUITests: XCTestCase {
     /// A profile tile opens the post as the feed card (with its vote hint), not the vote screen.
     func testProfileTileOpensThePostAsAFeedCard() throws {
         let app = XCUIApplication()
-        app.launchArguments += [Self.sampleDataArgument]
+        app.launchArguments += [Self.sampleDataArgument, "--uiTestFeedLayout=list"]
         app.launch()
         XCTAssertTrue(app.buttons["accountTab"].waitForExistence(timeout: 15), "tab bar never appeared")
         app.buttons["accountTab"].tap()
@@ -385,7 +385,7 @@ final class VoteFanUITests: XCTestCase {
 
     private func openMayasVoteScreen(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += [Self.sampleDataArgument] + arguments
+        app.launchArguments += [Self.sampleDataArgument, "--uiTestFeedLayout=list"] + arguments
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["feed-post-card"].firstMatch.waitForExistence(timeout: 15), "feed never appeared")
         let card = app.descendants(matching: .any)
