@@ -37,6 +37,21 @@ final class DesignReviewUITests: XCTestCase {
         attach(app, name: "feed-prompt-above-photo")
     }
 
+    /// Screenshots a whole feed post, top and bottom, in light and dark, for design review.
+    func testFeedPostDesignReview() {
+        for scheme in ["light", "dark"] {
+            let app = launchApp(arguments: [Self.colorSchemeArgument, scheme])
+            attach(app, name: "feed-post-top-\(scheme)")
+            // Drag from mid-screen (an edge drag would open the app switcher), so the first
+            // post's text rows under the photo come into view.
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+            settle()
+            attach(app, name: "feed-post-bottom-\(scheme)")
+            app.terminate()
+        }
+    }
+
     func testProfileOpensNotificationsAndClearsUnreadBadge() {
         let app = launchApp()
         app.buttons["accountTab"].tap()
