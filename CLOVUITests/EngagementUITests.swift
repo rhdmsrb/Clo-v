@@ -8,7 +8,7 @@ final class EngagementUITests: XCTestCase {
 
     private func launch(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["--uiTestSampleData", "-appearance.colorScheme", "light"] + arguments
+        app.launchArguments += ["--uiTestSampleData", "-appearance.colorScheme", "light", "--uiTestFeedLayout=list"] + arguments
         app.launch()
         return app
     }

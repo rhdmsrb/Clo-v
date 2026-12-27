@@ -35,6 +35,10 @@ struct FeedView: View {
     @State private var pendingLikeIDs: Set<UUID> = []
     @State private var loadID = UUID()
     @State private var firstPhotoDisplayed = false
+    @AppStorage(FeedLayoutMode.layoutStorageKey) private var layout: FeedLayoutMode =
+        FeedLayoutMode.launchOverride() ?? .deck
+    @State private var audience: FeedAudience = .forYou
+    @State private var deckPosition = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.tabBarClearance) private var tabBarClearance
 
@@ -52,8 +56,11 @@ struct FeedView: View {
     }
 
     var body: some View {
-        editorialFeed
+        Group {
+            if layout == .deck { deckFeed } else { editorialFeed }
+        }
         .navigationBarHidden(true)
+        .onAppear { if let forced = FeedLayoutMode.launchOverride(), forced != layout { layout = forced } }
         .navigationDestination(for: FitCheckRoute.self) { route in routeDestination(route) }
         .navigationDestination(item: $openedRoute) { route in routeDestination(route) }
         .navigationDestination(isPresented: $showFriends) { FriendsView() }
@@ -114,6 +121,50 @@ struct FeedView: View {
         }
     }
 
+    // MARK: - Swipe deck
+
+    private var deckItems: [FeedItemDTO] { audience.filter(visibleItems, followingIDs: followingIDs) }
+
+    private var deckFeed: some View {
+        VStack(spacing: Spacing.sm) {
+            SwipeDeckHeader(audience: $audience, layout: $layout)
+                .padding(.horizontal, Self.pagePadding)
+            AsyncStateView(isLoading: isLoading, error: error, isEmpty: deckItems.isEmpty && !canLoadMore,
+                           emptyText: audience == .following
+                               ? "No Fit-Checks from people you follow yet."
+                               : emptyFeedText,
+                           topPadding: 40, hasLoaded: hasLoaded,
+                           retry: { await load(refreshGraph: true) }, emptyIllustration: .photoStack,
+                           emptyTitle: "No Fit-Checks yet",
+                           emptyActionTitle: "Find friends", emptyAction: { showFriends = true },
+                           skeleton: .cards) {
+                SwipeDeckView(
+                    items: deckItems, position: $deckPosition, viewerId: appState.userId,
+                    likedIDs: likedIDs, savedIDs: bookmarkedIDs, followingIDs: followingIDs,
+                    isLoadingMore: isLoadingMore || (canLoadMore && !loadMoreFailed && deckPosition >= deckItems.count),
+                    onToggleFollow: { toggleFollow($0, follow: $1) },
+                    onLike: { try await setLiked($1, item: $0) },
+                    onSave: { try await setBookmarked($1, item: $0) },
+                    onComment: { commentItem = $0 },
+                    onOpen: { item, look in openedRoute = FitCheckRoute(id: item.id, photoIndex: look) },
+                    onVoteChange: { item, photoId, total in applyVote(photoId: photoId, total: total, itemID: item.id) },
+                    onNearEnd: { Task { await loadMoreIfNeeded() } },
+                    onShown: { logImpression(for: $0) },
+                    onShowList: { layout = .list }
+                )
+                .padding(.horizontal, Self.pagePadding)
+                .padding(.top, Spacing.xs)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .padding(.top, Spacing.s)
+        .padding(.bottom, tabBarClearance + Spacing.s)
+        .background(Theme.background.ignoresSafeArea())
+        .statusBarBackdrop()
+        .onChange(of: audience) { _, _ in deckPosition = 0 }
+        .onDisappear { flushImpressions() }
+    }
+
     // MARK: - Editorial feed
 
     private var editorialFeed: some View {
@@ -121,8 +172,12 @@ struct FeedView: View {
             // Posts run edge to edge, so the page padding is applied per
             // section instead of on the whole column.
             VStack(alignment: .leading, spacing: Self.cardSpacing) {
-                HomeHeader(nickname: appState.profile?.nickname)
-                    .padding(.horizontal, Self.pagePadding)
+                HStack(alignment: .top) {
+                    HomeHeader(nickname: appState.profile?.nickname)
+                    Spacer(minLength: 0)
+                    FeedLayoutToggle(layout: $layout)
+                }
+                .padding(.horizontal, Self.pagePadding)
                 feedList
                 olderFitChecksButton.padding(.horizontal, Self.pagePadding)
             }
@@ -267,6 +322,7 @@ struct FeedView: View {
 
     private func setItems(_ newItems: [FeedItemDTO]) {
         items = preservingPendingLikeCounts(newItems)
+        deckPosition = 0
         refreshVisibleItems()
     }
 

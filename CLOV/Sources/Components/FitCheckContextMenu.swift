@@ -142,6 +142,8 @@ struct FitCheckMoreMenu: View {
     let viewerId: UUID
     let isFollowing: Bool
     let onToggleFollow: ((Bool) -> Void)?
+    /// Icon colour; white when the button sits on a photo.
+    var tint: Color = Theme.ink
 
     @State private var showingBlockConfirmation = false
     @State private var safetyMessage: String?
@@ -162,7 +164,7 @@ struct FitCheckMoreMenu: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(Theme.bodyEmphasis)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(tint)
                 .frame(minWidth: Theme.minTapSize, minHeight: Theme.minTapSize)
                 .contentShape(Rectangle())
         }

@@ -348,7 +348,7 @@ final class DesignReviewUITests: XCTestCase {
 
     private func launchApp(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += [Self.sampleDataArgument] + arguments
+        app.launchArguments += [Self.sampleDataArgument, "--uiTestFeedLayout=list"] + arguments
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["feed-post-card"].firstMatch.waitForExistence(timeout: 10),
                       "Sample-data feed never appeared")
