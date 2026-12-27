@@ -39,6 +39,22 @@ const isFitCheckPhotoPath = (path: unknown, creatorId: string, fitCheckId: strin
   path.toLowerCase().startsWith(`${creatorId.toLowerCase()}/${fitCheckId.toLowerCase()}/`) &&
   !path.includes("..") && !path.includes("://") && !path.includes("\\") && !path.includes("?");
 
+// The columns the preview reads. Named here because the client has no generated
+// database types, so it can't work out the row from the select text.
+interface PreviewRow {
+  id: string;
+  creator_id: string;
+  caption: string | null;
+  occasion: string | null;
+  expires_at: string | null;
+  is_public: boolean;
+  status: string;
+  vote_count: number | null;
+  comment_count: number | null;
+  fit_check_photos: { image_url: string; position: number }[] | null;
+  profiles: { nickname: string | null } | null;
+}
+
 // Per-IP budget for this public endpoint. A shared link opens a handful of requests,
 // so this is generous for people and still caps a script.
 const RATE_LIMIT_MAX = 60;
@@ -100,7 +116,7 @@ Deno.serve(async (request) => {
     .select("id, creator_id, caption, occasion, expires_at, is_public, status, " +
       "vote_count, comment_count, fit_check_photos(image_url, position), profiles(nickname)")
     .eq("id", fitCheckId.toLowerCase())
-    .maybeSingle();
+    .maybeSingle<PreviewRow>();
   if (error) {
     console.error("fit-check-preview lookup failed", error.message);
     return json({ message: "Couldn't load this post. Please try again." }, 500);
