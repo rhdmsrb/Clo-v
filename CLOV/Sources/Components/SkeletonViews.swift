@@ -3,6 +3,8 @@ import SwiftUI
 /// Placeholder layouts shown by `AsyncStateView` while the first load runs.
 enum SkeletonStyle {
     case spinner, cards, grid, rows
+    /// Edge-to-edge three-column photo mosaic, as on Explore.
+    case mosaic
 }
 
 /// Sweeping highlight over the placeholder shapes. Static under Reduce Motion.
@@ -55,6 +57,7 @@ struct SkeletonView: View {
             case .cards: VStack(spacing: 16) { ForEach(0..<2, id: \.self) { _ in card } }
             case .grid: grid
             case .rows: VStack(spacing: 14) { ForEach(0..<5, id: \.self) { _ in row } }
+            case .mosaic: mosaic
             }
         }
         .modifier(Shimmer())
@@ -84,6 +87,17 @@ struct SkeletonView: View {
                     SkeletonBlock().aspectRatio(0.8, contentMode: .fit)
                     SkeletonBlock(cornerRadius: Theme.smallRadius).frame(width: 90, height: 12)
                 }
+            }
+        }
+    }
+
+    /// Three columns of 4:5 tiles with 2pt gaps and square corners, like the Explore grid.
+    private var mosaic: some View {
+        let gap: CGFloat = 2
+        let columns = Array(repeating: GridItem(.flexible(), spacing: gap), count: 3)
+        return LazyVGrid(columns: columns, spacing: gap) {
+            ForEach(0..<12, id: \.self) { _ in
+                SkeletonBlock(cornerRadius: 0).aspectRatio(4 / 5, contentMode: .fit)
             }
         }
     }

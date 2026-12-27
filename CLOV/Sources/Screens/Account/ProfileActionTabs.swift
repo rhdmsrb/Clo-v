@@ -1,86 +1,68 @@
 import SwiftUI
 
-/// Edit / Share / Analytics row from the hand sketch: Share is a folder-style
-/// tab that rises above its neighbours, and the content line curves up into it.
-struct ProfileActionTabs<ShareContent: View>: View {
-    let onEdit: () -> Void
+/// Share / Analytics / Wardrobe row under the profile header. Editing the profile
+/// lives in Settings → Preferences, so it is not offered here.
+struct ProfileActionTabs: View {
+    let shareText: String
     let onAnalytics: () -> Void
-    @ViewBuilder let share: () -> ShareContent
-
-    private typealias Metrics = ProfileActionTabMetrics
+    let analyticsExpanded: Bool
+    let onWardrobe: () -> Void
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            ProfileTabOutline(rise: Metrics.rise)
-                .fill(Theme.accentTint)
-            ProfileTabOutline(rise: Metrics.rise)
-                .stroke(Theme.controlBorder, lineWidth: 1.5)
-            HStack(alignment: .bottom, spacing: 0) {
-                sideButton("Edit", label: "Edit profile", id: "profile.edit", action: onEdit)
-                share()
-                    .font(Theme.bodyEmphasis)
-                    .foregroundStyle(Theme.accentDeep)
-                    .frame(maxWidth: .infinity, minHeight: Theme.minTapSize)
-                    .frame(height: Metrics.totalHeight - 4)
-                    .contentShape(Rectangle())
-                sideButton("Analytics", label: "Analytics", id: "profile.analytics", action: onAnalytics)
-            }
+        HStack(spacing: ProfilePillStyle.spacing) {
+            ShareLink(item: shareText) { Text("Share") }
+                .buttonStyle(ProfilePillStyle())
+                .accessibilityLabel("Share profile")
+                .accessibilityIdentifier("profile.share")
+            Button(action: onAnalytics) { analyticsLabel }
+                .buttonStyle(ProfilePillStyle(isSelected: analyticsExpanded))
+                .accessibilityLabel("Analytics")
+                .accessibilityValue(analyticsExpanded ? "Expanded" : "Collapsed")
+                .accessibilityIdentifier("profile.analytics")
+            Button("Wardrobe", action: onWardrobe)
+                .buttonStyle(ProfilePillStyle())
+                .accessibilityHint("Opens your wardrobe")
+                .accessibilityIdentifier("profile.wardrobe")
         }
-        .frame(height: Metrics.totalHeight)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    private func sideButton(_ title: String, label: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(Theme.bodyEmphasis)
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: Theme.minTapSize)
-                .frame(height: Metrics.sideHeight)
-                .background(Theme.muted, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous).stroke(Theme.controlBorder, lineWidth: 1))
-                .padding(.horizontal, Metrics.sideInset)
-                .padding(.bottom, 6)
+    /// The chevron says the button opens something in place, and which way it is now.
+    private var analyticsLabel: some View {
+        HStack(spacing: 4) {
+            Text("Analytics")
+            Image(systemName: "chevron.down")
+                .font(.caption.weight(.bold))
+                .rotationEffect(.degrees(analyticsExpanded ? 180 : 0))
+                .motionSafeAnimation(Theme.snap, value: analyticsExpanded)
+                .accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(id)
     }
 }
 
-/// Baseline across the full width that bumps up over the middle third.
-private struct ProfileTabOutline: Shape {
-    let rise: CGFloat
+/// One pill for every action in the row. The frame, fill and hit shape live inside the
+/// style, so the whole pill is tappable, not just its text.
+private struct ProfilePillStyle: ButtonStyle {
+    var isSelected = false
 
-    func path(in rect: CGRect) -> Path {
-        let base = rect.maxY - 2
-        let left = rect.width / 3
-        let right = rect.width * 2 / 3
-        let flare: CGFloat = 18
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: base))
-        path.addLine(to: CGPoint(x: left - flare, y: base))
-        path.addCurve(
-            to: CGPoint(x: left + 8, y: rect.minY + 1),
-            control1: CGPoint(x: left - 2, y: base),
-            control2: CGPoint(x: left - 2, y: rect.minY + 1)
-        )
-        path.addLine(to: CGPoint(x: right - 8, y: rect.minY + 1))
-        path.addCurve(
-            to: CGPoint(x: right + flare, y: base),
-            control1: CGPoint(x: right + 2, y: rect.minY + 1),
-            control2: CGPoint(x: right + 2, y: base)
-        )
-        path.addLine(to: CGPoint(x: rect.maxX, y: base))
-        return path
+    static let spacing: CGFloat = 12
+    private static let height: CGFloat = 46
+    private static let pressedScale: CGFloat = 0.97
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous)
+        configuration.label
+            .font(Theme.bodyEmphasis)
+            .foregroundStyle(isSelected ? Theme.accentDeep : Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, minHeight: Theme.minTapSize)
+            .frame(height: Self.height)
+            .background(isSelected ? Theme.accentTint : Theme.muted, in: shape)
+            .overlay(shape.stroke(isSelected ? Theme.accentDeep.opacity(0.4) : Theme.controlBorder, lineWidth: 1))
+            .contentShape(shape)
+            .scaleEffect(configuration.isPressed ? Self.pressedScale : 1)
+            .motionSafeAnimation(Theme.quick, value: configuration.isPressed)
+            .motionSafeAnimation(Theme.snap, value: isSelected)
     }
-}
-
-private enum ProfileActionTabMetrics {
-    static let rise: CGFloat = 8
-    static let sideHeight: CGFloat = 46
-    static let totalHeight: CGFloat = 62
-    static let sideInset: CGFloat = 16
 }

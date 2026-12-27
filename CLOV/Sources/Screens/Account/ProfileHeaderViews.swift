@@ -7,37 +7,63 @@ struct ProfileStatsRow: View {
     let following: Int
     let onFollowers: () -> Void
     let onFollowing: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 0) {
-            stat(fitChecks, "Fit-Checks", action: nil)
-            stat(followers, "Followers", action: onFollowers)
-            stat(following, "Following", action: onFollowing)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 4) { stats }
+        } else {
+            HStack(spacing: 0) { stats }
         }
     }
 
     @ViewBuilder
+    private var stats: some View {
+        stat(fitChecks, "Fit-Checks", action: nil)
+        stat(followers, "Followers", action: onFollowers)
+        stat(following, "Following", action: onFollowing)
+    }
+
+    @ViewBuilder
     private func stat(_ value: Int, _ label: String, action: (() -> Void)?) -> some View {
-        let content = VStack(spacing: 2) {
-            Text("\(value)").font(Theme.headline).foregroundStyle(Theme.ink)
-            Text(label).font(Theme.caption).foregroundStyle(Theme.mutedForeground)
+        let count = Text("\(value)").font(Theme.headline).foregroundStyle(Theme.ink)
+        let name = Text(label).font(Theme.caption).foregroundStyle(Theme.mutedForeground)
+        let content = Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    name
+                    Spacer(minLength: 0)
+                    count.monospacedDigit()
+                    if action != nil {
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.mutedForeground)
+                            .accessibilityHidden(true)
+                    }
+                }
+            } else {
+                VStack(spacing: 2) {
+                    count
+                    name
+                }
+            }
         }
         .frame(maxWidth: .infinity, minHeight: Theme.minTapSize)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         if let action {
-            Button(action: action) { content }.buttonStyle(.plain)
+            Button(action: action) { content }.buttonStyle(InstantPressStyle())
         } else {
             content
         }
     }
 }
 
-/// "+ Group", "+ Join", then one circle per group that opens its feed.
+/// "+ Group" (opens Group Add, which offers both Create and Join), then one
+/// circle per group that opens its feed.
 struct ProfileGroupsRow: View {
     let groups: [FashionGroup]
-    let onCreate: () -> Void
-    let onJoin: () -> Void
+    let onAdd: () -> Void
 
     private static let circleSize: CGFloat = 52
     /// Labels sit under fixed-size circles, so cap their growth.
@@ -46,11 +72,10 @@ struct ProfileGroupsRow: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 14) {
-                addButton("Group", accessibilityLabel: "Create group", id: "profile.addGroup", action: onCreate)
-                addButton("Join", accessibilityLabel: "Join group", id: "profile.joinGroup", action: onJoin)
+                addButton("Group", accessibilityLabel: "Create or join a group", id: "profile.addGroup", action: onAdd)
                 ForEach(groups) { group in
                     NavigationLink { GroupDetailView(groupId: group.id) } label: { circle(group) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(InstantPressStyle())
                 }
             }
             .padding(.vertical, 2)
@@ -73,7 +98,7 @@ struct ProfileGroupsRow: View {
             }
             .frame(minWidth: Theme.minTapSize)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InstantPressStyle())
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(id)
     }

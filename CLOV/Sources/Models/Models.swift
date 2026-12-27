@@ -89,6 +89,9 @@ struct WardrobeItem: Codable, Identifiable, Equatable {
     /// Times the owner logged wearing this piece ("Wore it today").
     var wearCount: Int?
     var lastWornAt: Date?
+    /// Purchase price in US dollars; nil until set, or on servers without
+    /// migration 20261124000100.
+    var price: Decimal?
 
     var wearSummary: String? {
         guard let wearCount, wearCount > 0 else { return nil }
@@ -148,6 +151,6 @@ enum WardrobeFrequency: String, CaseIterable, Identifiable {
 struct AuthorInfo: Codable {
     var nickname: String?
     var avatarUrl: String?
-    /// profiles.account_code, shown as the @handle on the vote screen.
+    /// profiles.account_code; the vote screen's @handle falls back to it when there is no nickname.
     var accountCode: String? = nil
 }

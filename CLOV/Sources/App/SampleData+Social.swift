@@ -4,10 +4,14 @@ import Foundation
 extension SampleData {
     // MARK: - Notifications
 
+    @MainActor private static var readNotificationIDs: Set<UUID> = []
+
+    @MainActor
     static var notifications: [NotificationDTO] {
         func make(_ number: Int, _ type: String, read: Bool, hoursAgo: Double,
                   actor: Person, fitCheck: Int?) -> NotificationDTO {
-            NotificationDTO(id: uuid(4_000 + number), type: type, isRead: read,
+            let id = uuid(4_000 + number)
+            return NotificationDTO(id: id, type: type, isRead: read || readNotificationIDs.contains(id),
                             createdAt: Date().addingTimeInterval(-hours(hoursAgo)),
                             fitCheckId: fitCheck.map { uuid(1_000 + $0) }, actor: actor.info)
         }
@@ -20,7 +24,18 @@ extension SampleData {
         ]
     }
 
+    @MainActor
     static var unreadNotificationCount: Int { notifications.filter { !$0.isRead }.count }
+
+    @MainActor
+    static func markNotificationRead(_ id: UUID) {
+        readNotificationIDs.insert(id)
+    }
+
+    @MainActor
+    static func markAllNotificationsRead() {
+        readNotificationIDs.formUnion(notifications.map(\.id))
+    }
 
     // MARK: - Groups
 
@@ -55,9 +70,13 @@ extension SampleData {
                          subcategory: nil, color: row.2, season: row.3, brand: row.4,
                          wearFrequency: index.isMultiple(of: 2) ? "often" : "sometimes",
                          tags: index == 0 ? ["vintage", "layering"] : [],
-                         createdAt: Date().addingTimeInterval(-hours(Double(index + 1) * 24)), updatedAt: nil)
+                         createdAt: Date().addingTimeInterval(-hours(Double(index + 1) * 24)), updatedAt: nil,
+                         wearCount: sampleWears[index], lastWornAt: nil, price: samplePrices[index])
         }
     }
+
+    private static let sampleWears = [12, 30, 8, 0, 3, 0]
+    private static let samplePrices: [Decimal?] = [98, 19.9, 120, 410, nil, 230]
 
     // MARK: - Writes
 

@@ -4,6 +4,7 @@ import SwiftUI
 ///
 /// Error and empty states can be customised with an icon, title and action;
 /// all of the extra parameters are optional so existing call sites keep working.
+/// The empty state shows no icon unless `emptyIcon` is given.
 struct AsyncStateView<Content: View>: View {
     var isLoading: Bool
     var error: String?
@@ -13,6 +14,7 @@ struct AsyncStateView<Content: View>: View {
     var hasLoaded = false
     var retry: (() async -> Void)? = nil
     var emptyIcon: String? = nil
+    var emptyIllustration: EmptyStateView.Illustration? = nil
     var emptyTitle: String? = nil
     var emptyActionTitle: String? = nil
     var emptyAction: (() -> Void)? = nil
@@ -82,7 +84,8 @@ struct AsyncStateView<Content: View>: View {
 
     private var emptyBlock: some View {
         EmptyStateView(
-            icon: emptyIcon ?? "sparkles",
+            icon: emptyIcon,
+            illustration: emptyIllustration,
             title: emptyTitle ?? emptyText,
             message: emptyTitle == nil ? nil : emptyText,
             actionTitle: emptyActionTitle,

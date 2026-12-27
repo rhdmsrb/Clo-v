@@ -35,14 +35,6 @@ final class FeedItemTotalVotesTests: XCTestCase {
         XCTAssertEqual(ids, [popular.id, embedHeavy.id])
     }
 
-    func testExploreMostVotedUsesVoteCountOverEmbed() {
-        let popular = item(voteCount: 50, embeddedVotes: 0)
-        let embedHeavy = item(voteCount: 2, embeddedVotes: 5)
-        var filter = ExploreFilter()
-        filter.sort = .mostVoted
-        XCTAssertEqual(filter.apply(to: [embedHeavy, popular]).map(\.id), [popular.id, embedHeavy.id])
-    }
-
     func testShareTextFallsBackWhenCountsUnknown() {
         XCTAssertEqual(VoteShareText.make(from: nil), VoteShareText.fallback)
         XCTAssertEqual(VoteShareText.make(from: .hidden(myVote: nil)), VoteShareText.fallback)

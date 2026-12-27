@@ -2,6 +2,9 @@
 
 @MainActor
 struct StyleInsightsView: View {
+    var inline = false
+    /// Opens a look from the inline panel; the profile owns the navigation.
+    var onOpenLook: (UUID) -> Void = { _ in }
     @EnvironmentObject private var appState: AppState
     @State private var report: WeeklyStyleReport?
     @State private var isLoading = true
@@ -12,7 +15,25 @@ struct StyleInsightsView: View {
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
-        ScrollView {
+        if inline {
+            // A container element, so the panel's own identifiers survive.
+            StyleInsightsPanel(onOpenLook: onOpenLook)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("profile.analytics.content")
+        } else {
+            ScrollView {
+                reportContent.padding(20)
+            }
+            .clearsTabBar()
+            .background(Theme.background)
+            .navigationTitle("Your week")
+            .navigationBarTitleDisplayMode(.inline)
+            .refreshable { await load() }
+            .revisionTask(appState.contentRevision) { await load() }
+        }
+    }
+
+    private var reportContent: some View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("YOUR WEEK")
                     .font(Theme.micro)
@@ -53,7 +74,7 @@ struct StyleInsightsView: View {
                                 metric("Votes", value: report.votesCast, icon: "hand.thumbsup.fill")
                                 metric("Fit-Checks", value: report.fitChecksPosted, icon: "camera.fill")
                                 metric("Comments", value: report.commentsWritten, icon: "bubble.left.fill")
-                                metric("New pieces", value: report.wardrobePiecesAdded, icon: "hanger")
+                                metric("New pieces", value: report.wardrobePiecesAdded, icon: "tshirt.fill")
                             }
 
                             if let occasion = report.topOccasion {
@@ -69,14 +90,6 @@ struct StyleInsightsView: View {
                     }
                 }
             }
-            .padding(20)
-        }
-        .clearsTabBar()
-        .background(Theme.background)
-        .navigationTitle("Your week")
-        .navigationBarTitleDisplayMode(.inline)
-        .revisionTask(appState.contentRevision) { await load() }
-        .refreshable { await load() }
     }
 
     private func metric(_ title: String, value: Int, icon: String) -> some View {

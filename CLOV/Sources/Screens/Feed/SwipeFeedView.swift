@@ -113,7 +113,7 @@ struct SwipeFeedView: View {
 
     private var emptyMessage: some View {
         VStack(spacing: 14) {
-            Image(systemName: "sparkles.rectangle.stack.fill")
+            Image(systemName: "rectangle.stack.fill")
                 .font(.largeTitle.weight(.semibold))
                 .foregroundStyle(Theme.accent)
                 .accessibilityHidden(true)

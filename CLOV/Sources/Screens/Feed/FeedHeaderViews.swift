@@ -187,7 +187,7 @@ struct FeedSortMenu: View {
 
     var body: some View {
         Menu {
-            Button("Recommended", systemImage: "sparkles") { sort = .forYou }
+            Button("Recommended", systemImage: "heart") { sort = .forYou }
             Button("Newest", systemImage: "clock") { sort = .newest }
             Button("Most voted", systemImage: "chart.bar.fill") { sort = .votes }
         } label: {
@@ -209,12 +209,13 @@ struct FeedSearchField: View {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.mutedForeground)
                     .accessibilityHidden(true)
-                TextField("Search people, looks, occasions", text: $text, prompt:
-                            Text("People, looks, occasions").foregroundStyle(Theme.mutedForeground))
+                TextField("Search descriptions", text: $text, prompt:
+                            Text("Search descriptions").foregroundStyle(Theme.mutedForeground))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                     .foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier("feed.search")
             }
             .font(Theme.body)
             .padding(.horizontal, 14)

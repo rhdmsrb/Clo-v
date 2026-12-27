@@ -7,11 +7,14 @@ struct PhotoSlotState: Identifiable {
     var image: UIImage?
     /// The uncropped photo, kept so the crop can be adjusted again.
     var original: UIImage?
+    /// Crop rectangle in the original image's point coordinates.
+    var cropRect: CGRect?
 }
 
 private struct CropRequest: Identifiable {
     let id = UUID()
     let image: UIImage
+    let cropRect: CGRect?
 }
 
 enum FitCheckAudience: String, CaseIterable, Identifiable {
@@ -98,6 +101,7 @@ struct PhotoSlotView: View {
             Button {
                 state.image = nil
                 state.original = nil
+                state.cropRect = nil
                 state.item = nil
             } label: {
                 Image(systemName: "xmark")
@@ -117,7 +121,7 @@ struct PhotoSlotView: View {
     @ViewBuilder
     private var cropButton: some View {
         if let source = state.original ?? state.image {
-            Button { cropRequest = CropRequest(image: source) } label: {
+            Button { cropRequest = CropRequest(image: source, cropRect: state.cropRect) } label: {
                 Image(systemName: "crop")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(Color.white)
@@ -139,8 +143,8 @@ struct PhotoSlotView: View {
                 if let image = state.image {
                     Image(uiImage: image)
                         .resizable()
-                        .scaledToFill()
-                        .clipped()
+                        .scaledToFit()
+                        .background(Theme.muted)
                         .accessibilityHidden(true)
                 } else {
                     emptyTile
@@ -151,30 +155,54 @@ struct PhotoSlotView: View {
         .accessibilityLabel(state.image == nil ? "Add \(label)" : "Change \(label)")
         .accessibilityHint(state.image == nil ? "Opens your photo library" : "Replaces the selected photo")
         .fullScreenCover(item: $cropRequest) { request in
-            PhotoCropView(image: request.image) {
+            PhotoCropView(image: request.image, initialCrop: request.cropRect) {
                 // Cancelled: keep whatever was there before.
                 state.item = nil
                 cropRequest = nil
-            } onDone: { cropped in
+            } onDone: { cropped, cropRect in
                 state.original = request.image
                 state.image = cropped
+                state.cropRect = cropRect
                 state.item = nil
                 cropRequest = nil
             }
         }
-        .onChange(of: state.item) { _, newItem in
-            Task {
-                pickError = nil
-                guard let newItem else { return }
-                do {
-                    let loaded = try await newItem.loadImage().normalizedOrientation()
-                    cropRequest = CropRequest(image: loaded)
-                } catch {
-                    Log.app.error("Photo pick failed: \(error.localizedDescription)")
-                    pickError = error.localizedDescription
-                }
-            }
+        // Keyed on the pick, so choosing another photo cancels a load still in flight
+        // and an older, slower photo can never land on top of the newer one.
+        .task(id: state.item) { await loadPickedPhoto() }
+    }
+
+    private func loadPickedPhoto() async {
+        guard let item = state.item else { return }
+        pickError = nil
+        do {
+            let loaded = try await Self.prepared(item.loadImage())
+            guard !Task.isCancelled else { return }
+            state.original = loaded
+            state.image = loaded
+            state.cropRect = nil
+            state.item = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            Log.app.error("Photo pick failed: \(error.localizedDescription)")
+            pickError = friendlyMessage(for: error, fallback: Self.pickFailure)
         }
+    }
+
+    private static let pickFailure = "We couldn’t read that photo. Please pick a different one."
+    /// Longest side, in pixels, kept for a picked photo. Uploads go out at 1600, so this
+    /// leaves room to crop while holding a fraction of a camera original in memory.
+    static let pickedMaxDimension: CGFloat = 2048
+
+    /// Shrinks and uprights a picked photo off the main thread. Resizing first means a
+    /// camera original is redrawn once, at the smaller size; the redraw also applies the
+    /// orientation, and the second step only touches photos that were already small.
+    static func prepared(_ image: UIImage) async -> UIImage {
+        await Task.detached(priority: .userInitiated) {
+            image.resized(maxDimension: pickedMaxDimension).normalizedOrientation()
+        }.value
     }
 
     private var emptyTile: some View {

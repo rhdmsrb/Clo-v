@@ -15,6 +15,84 @@ enum VoteSummaryPlan: Equatable {
 
 /// Vote totals that respect the restricted `fit_check_votes` SELECT policy.
 extension API {
+
+    private struct WornLook: Codable {
+        let fitCheckId: UUID
+        let photoId: UUID
+    }
+
+    @MainActor static func wornLook(for id: UUID) async throws -> UUID? {
+#if DEBUG
+        if SampleData.isActive { return sampleWornLooks[id] }
+#endif
+        let rows: [WornLook] = try await client.from("fit_check_worn_looks")
+            .select().eq("fit_check_id", value: id).execute().value
+        return rows.first?.photoId
+    }
+
+#if DEBUG
+    @MainActor private static var sampleWornLooks: [UUID: UUID] = [:]
+#endif
+
+    @MainActor static func chooseWornLook(_ photo: UUID, for id: UUID) async throws {
+#if DEBUG
+        if SampleData.isActive { sampleWornLooks[id] = photo; return }
+#endif
+        try await client.from("fit_check_worn_looks")
+            .upsert(["fit_check_id": id, "photo_id": photo]).execute()
+    }
+
+    static func answeredPosts(_ items: [FeedItemDTO], viewer: UUID) async throws -> Set<UUID> {
+        guard !items.isEmpty else { return [] }
+#if DEBUG
+        if SampleData.isActive {
+            return Set(items.filter { SampleData.votes(fitCheckId: $0.id).contains { $0.voterId == viewer } }.map(\.id))
+        }
+#endif
+        struct Row: Decodable { let fitCheckId: UUID }
+        let rows: [Row] = try await client.from("fit_check_votes").select("fit_check_id")
+            .eq("voter_id", value: viewer).in("fit_check_id", values: items.map(\.id)).execute().value
+        return Set(rows.map(\.fitCheckId))
+    }
+
+    private struct TallyRow: Decodable {
+        let fitCheckId: UUID
+        let photoId: UUID
+        let voteCount: Int
+        let isMine: Bool
+    }
+
+    private struct TalliesParams: Encodable {
+        let pFitCheckIds: [UUID]
+    }
+
+    /// Most ids `get_vote_tallies` reads; a feed page is smaller.
+    static let maxBatchTallyIDs = 50
+
+    /// Per-photo totals for many posts in one request (`get_vote_tallies`). Posts the viewer may
+    /// not see results for, and posts with no votes, are absent. `nil` when the RPC is not
+    /// deployed yet, so callers fall back to one summary request per post.
+    static func fetchVoteTallies(fitCheckIds: [UUID]) async throws -> [UUID: [LivePhotoTally]]? {
+#if DEBUG
+        if SampleData.isActive { return nil }
+#endif
+        guard !fitCheckIds.isEmpty else { return [:] }
+        let availability = RuntimeReadAvailability.shared
+        guard await availability.shouldTry(.voteTallies) else { return nil }
+        let rows: [TallyRow]
+        do {
+            rows = try await client.rpc("get_vote_tallies", params: TalliesParams(
+                pFitCheckIds: Array(fitCheckIds.prefix(maxBatchTallyIDs))
+            )).execute().value
+        } catch where isMissingColumnError(error) {
+            await availability.markUnavailable(.voteTallies)
+            return nil
+        }
+        return Dictionary(grouping: rows, by: \.fitCheckId).mapValues { postRows in
+            postRows.map { LivePhotoTally(photoId: $0.photoId, voteCount: $0.voteCount, isMine: $0.isMine) }
+        }
+    }
+
     private struct OwnVoteRow: Decodable {
         let photoId: UUID
     }
@@ -36,13 +114,8 @@ extension API {
                                           isCreator: voterId == creatorId,
                                           hasVoted: myVote != nil)
         guard plan != .hidden else { return .hidden(myVote: nil) }
-        do {
-            return try await loadSummary(plan: plan, fitCheckId: fitCheckId, myVote: myVote,
-                                         isCreator: voterId == creatorId)
-        } catch where isMissingFunctionError(error) {
-            // RPC not deployed yet: derive from whatever rows the vote policy exposes.
-            return try await legacyVoteSummary(fitCheckId: fitCheckId, voterId: voterId, myVote: myVote)
-        }
+        return try await loadSummary(plan: plan, fitCheckId: fitCheckId, myVote: myVote,
+                                     isCreator: voterId == creatorId)
     }
 
     private static func loadSummary(plan: VoteSummaryPlan, fitCheckId: UUID, myVote: UUID?,
@@ -70,21 +143,6 @@ extension API {
     static func closedTallyOutcome(closed: [LivePhotoTally], isCreator: Bool, hasVoted: Bool) -> ClosedTallyOutcome {
         if !closed.isEmpty { return .revealed }
         return isCreator || hasVoted ? .useLiveTally : .stayHidden
-    }
-
-    /// True for undefined_function (42883) and PGRST202 only.
-    static func isMissingFunctionError(_ error: Error) -> Bool {
-        guard let code = (error as? PostgrestError)?.code else { return false }
-        return code == "42883" || code == "PGRST202"
-    }
-
-    /// Caller has already passed the reveal rule (ended, creator, or voted).
-    private static func legacyVoteSummary(fitCheckId: UUID, voterId: UUID, myVote: UUID?) async throws -> VoteSummary {
-        let rows: [VoteRef] = try await client.from("fit_check_votes")
-            .select("photo_id, voter_id")
-            .eq("fit_check_id", value: fitCheckId)
-            .execute().value
-        return VoteSummary.from(votes: rows, voterId: voterId, myVote: myVote)
     }
 
     private static func fetchOwnVote(fitCheckId: UUID, voterId: UUID) async throws -> UUID? {

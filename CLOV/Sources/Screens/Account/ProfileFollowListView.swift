@@ -21,6 +21,8 @@ struct ProfileFollowListView: View {
     @State private var isLoading = true
     @State private var error: String?
     @State private var updatingIDs: Set<UUID> = []
+    /// A failed follow or unfollow. Shown as an alert so the list stays on screen.
+    @State private var actionError: String?
 
     init(userId: UUID, initialList: ProfileFollowList) {
         self.userId = userId
@@ -81,6 +83,14 @@ struct ProfileFollowListView: View {
             }
             .task { await load() }
             .refreshable { await load() }
+            .alert("Couldn’t update", isPresented: Binding(
+                get: { actionError != nil },
+                set: { if !$0 { actionError = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(actionError ?? "")
+            }
         }
     }
 
@@ -138,7 +148,6 @@ struct ProfileFollowListView: View {
             Task { await setFollowing(!isFollowing, person: person) }
         } label: {
             HStack(spacing: 5) {
-                if updatingIDs.contains(person.id) { ProgressView().controlSize(.mini) }
                 if isFollowing {
                     Image(systemName: "checkmark").font(.caption.weight(.bold)).accessibilityHidden(true)
                 }
@@ -158,8 +167,9 @@ struct ProfileFollowListView: View {
             }
             .contentShape(Capsule(style: .continuous))
         }
-        .buttonStyle(.plain)
-        .disabled(updatingIDs.contains(person.id))
+        // No `.disabled` while the request runs: `setFollowing` already ignores repeat taps,
+        // and dimming would make the just-flipped pill look unsure.
+        .buttonStyle(InstantPressStyle())
         .motionSafeAnimation(Theme.snap, value: isFollowing)
         .accessibilityLabel(isFollowing ? "Following \(person.nickname ?? "user")" : "Follow \(person.nickname ?? "user")")
         .accessibilityHint(isFollowing ? "Double tap to unfollow" : "Double tap to follow")
@@ -192,23 +202,30 @@ struct ProfileFollowListView: View {
         }
     }
 
+    /// The button flips at once and rolls back if the server refuses. The Following list
+    /// itself changes only once the server agrees, so a row never vanishes and comes back.
     private func setFollowing(_ shouldFollow: Bool, person: AuthorInfoWithId) async {
         guard !updatingIDs.contains(person.id) else { return }
         updatingIDs.insert(person.id)
         defer { updatingIDs.remove(person.id) }
+        followingIDs = applying(shouldFollow, person.id, to: followingIDs)
+        Haptics.selection()
         do {
             try await API.setFollowing(shouldFollow, followerId: userId, followingId: person.id)
-            if shouldFollow {
-                followingIDs.insert(person.id)
-                if !following.contains(where: { $0.id == person.id }) { following.append(person) }
-            } else {
-                followingIDs.remove(person.id)
-                following.removeAll { $0.id == person.id }
-            }
+            following = shouldFollow
+                ? (following.contains { $0.id == person.id } ? following : following + [person])
+                : following.filter { $0.id != person.id }
             appState.contentDidChange()
-            Haptics.selection()
         } catch {
-            self.error = "Couldn’t update your following list. Please try again."
+            followingIDs = applying(!shouldFollow, person.id, to: followingIDs)
+            Haptics.error()
+            actionError = shouldFollow
+                ? "Couldn’t follow \(person.nickname ?? "this person"). Please try again."
+                : "Couldn’t unfollow \(person.nickname ?? "this person"). Please try again."
         }
+    }
+
+    private func applying(_ follow: Bool, _ id: UUID, to ids: Set<UUID>) -> Set<UUID> {
+        follow ? ids.union([id]) : ids.subtracting([id])
     }
 }

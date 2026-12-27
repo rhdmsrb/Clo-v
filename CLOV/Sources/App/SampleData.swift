@@ -85,6 +85,37 @@ enum SampleData {
                           wardrobePiecesAdded: 2, currentStreak: 4, topOccasion: "Casual")
     }
 
+    /// Fixed Insights numbers per range; 7D matches the design sketch.
+    static func styleInsights(_ range: InsightsRange) -> StyleInsights {
+        let calendar = Calendar.current
+        let counts: [Int] = switch range {
+        case .week: [3, 4, 8, 5, 9, 6, 7]
+        case .month: (0..<30).map { 2 + ($0 * 7) % 6 }
+        case .all: [4, 9, 12, 7, 15, 11, 18, 14, 21, 17, 25, 42]
+        }
+        let today = calendar.startOfDay(for: Date())
+        let unit: Calendar.Component = range == .all ? .weekOfYear : .day
+        let bars = counts.indices.compactMap { index -> StyleInsights.Bar? in
+            calendar.date(byAdding: unit, value: index - (counts.count - 1), to: today)
+                .map { StyleInsights.Bar(start: $0, count: counts[index]) }
+        }
+        let look = StyleInsights.TopLook(fitCheckId: uuid(1_001), title: "Date night",
+                                         photoURL: imageURL(kind: "photo", number: 10),
+                                         photoPosition: 1, photoCount: 2, sharePercent: 68)
+        return StyleInsights(
+            range: range,
+            votesReceived: counts.reduce(0, +),
+            changePercent: range == .all ? nil : 18,
+            bars: bars,
+            topLook: look,
+            occasionVotes: [.init(occasion: "Casual", voteCount: 25, percent: 60),
+                            .init(occasion: "Streetwear", voteCount: 17, percent: 40)],
+            votingDays: [true, true, false, false, true, true, true],
+            votingStreak: 3,
+            votesCast: range == .week ? 12 : 40
+        )
+    }
+
     // MARK: - Social graph
 
     static let friendIDs: Set<UUID> = [maya.id, sora.id]

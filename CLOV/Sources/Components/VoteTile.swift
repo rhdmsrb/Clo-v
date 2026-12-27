@@ -31,8 +31,11 @@ struct VoteTile: View {
     private static let percentMinScale: CGFloat = 0.7
     private static let edgeInset: CGFloat = 8
     private static let myVoteRingWidth: CGFloat = 3
-    /// Fixed light track so navy text keeps >= 4.5:1 over both the track and the pink fill in dark mode.
+    /// Fixed light track so the fixed dark text keeps >= 4.5:1 over both the track and the
+    /// accent fill, in light and dark mode. The text must not follow the theme: a themed
+    /// light foreground on this white track was invisible.
     private static let trackColor = Color.white
+    private static let trackText = Color(red: 0.067, green: 0.071, blue: 0.078)
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -48,7 +51,10 @@ struct VoteTile: View {
     private var voteButton: some View {
         Button(action: onVote) {
             AspectFitTile(cornerRadius: Theme.tileRadius, shadow: false) {
-                RemoteImage(url: photo.imageUrl)
+                ZStack {
+                    Color.black
+                    RemoteImage(url: photo.imageUrl, contentMode: .fit)
+                }
                     .clipped()
                     .overlay(alignment: .bottom) { Theme.photoScrim }
                     .overlay(alignment: .topLeading) { positionBadge }
@@ -141,7 +147,7 @@ struct VoteTile: View {
             if showsText { Text("Leading").lineLimit(1) }
         }
         .font(Theme.micro)
-        .foregroundStyle(Theme.accentForeground)
+        .foregroundStyle(Self.trackText)
         .fixedSize()
         .padding(.horizontal, 7)
         .padding(.vertical, 4)
@@ -156,7 +162,7 @@ struct VoteTile: View {
             if showsText { Text("Your vote").lineLimit(1) }
         }
         .font(Theme.micro)
-        .foregroundStyle(Theme.accentForeground)
+        .foregroundStyle(Self.trackText)
         .fixedSize()
         .padding(.horizontal, 7)
         .padding(.vertical, 4)
@@ -167,7 +173,7 @@ struct VoteTile: View {
     private var resultPill: some View {
         CountingPercentText(value: shownPercent)
             .font(Theme.font(.title3, weight: .heavy))
-            .foregroundStyle(Theme.accentForeground)
+            .foregroundStyle(Self.trackText)
             .onAppear { countUp(delay: revealDelay) }
             .onChange(of: percent) { _, _ in countUp(delay: 0) }
             .lineLimit(1)

@@ -61,7 +61,7 @@ struct OutfitPlannerView: View {
                 }
 
                 if wardrobeItems.isEmpty {
-                    EmptyStateView(icon: "hanger", title: "Nothing in your wardrobe yet",
+                    EmptyStateView(illustration: .photoStack, title: "Nothing in your wardrobe yet",
                                    message: "Add a few pieces first, and you can start planning outfits here.")
                 } else {
                     avatarPreview

@@ -80,19 +80,17 @@ struct FriendProfileView: View {
         if isFollowing {
             Button { Task { await toggleFollow() } } label: { followLabel }
                 .buttonStyle(OutlineButtonStyle())
-                .disabled(isUpdatingFollow || isLoading)
+                .disabled(isLoading)
         } else {
             Button { Task { await toggleFollow() } } label: { followLabel }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(isUpdatingFollow || isLoading)
+                .disabled(isLoading)
         }
     }
 
+    /// No spinner: the state flips on tap, so the label never shifts to make room for one.
     private var followLabel: some View {
-        HStack(spacing: 6) {
-            if isUpdatingFollow { ProgressView().controlSize(.small) }
-            Text(isFollowing ? "Following" : "Follow")
-        }
+        Text(isFollowing ? "Following" : "Follow")
     }
 
     @ViewBuilder private var styles: some View {
@@ -134,18 +132,27 @@ struct FriendProfileView: View {
         isLoading = false
     }
 
+    /// Flips the button and the follower count at once, and rolls both back if the server refuses.
     private func toggleFollow() async {
+        guard !isUpdatingFollow else { return }
         let shouldFollow = !isFollowing
         isUpdatingFollow = true
         defer { isUpdatingFollow = false }
+        error = nil
+        applyFollow(shouldFollow)
+        Haptics.success()
         do {
             try await API.setFollowing(shouldFollow, followerId: appState.userId, followingId: person.id)
-            isFollowing = shouldFollow
-            followerCount = max(0, followerCount + (shouldFollow ? 1 : -1))
             appState.contentDidChange()
-            Haptics.success()
         } catch {
+            applyFollow(!shouldFollow)
+            Haptics.error()
             self.error = "Couldn’t update follow. Please try again."
         }
+    }
+
+    private func applyFollow(_ follow: Bool) {
+        isFollowing = follow
+        followerCount = max(0, followerCount + (follow ? 1 : -1))
     }
 }

@@ -118,6 +118,44 @@ extension SampleData {
         return visible.filter { !isExpired($0.expiresAt) } + visible.filter { isExpired($0.expiresAt) }
     }
 
+    /// Tags and occasions across the sample feed, counted once per post, busiest first.
+    static var trendingTags: [TagCount] {
+        let perPost = publicFeed.map { item in
+            Set((item.tags ?? []).map { $0.lowercased() }
+                + (item.occasion ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
+                .subtracting([""])
+        }
+        let counts = perPost.reduce(into: [String: Int]()) { totals, tags in
+            tags.forEach { totals[$0, default: 0] += 1 }
+        }
+        return counts.map { TagCount(tag: $0.key, lookCount: $0.value) }
+            .sorted { $0.lookCount != $1.lookCount ? $0.lookCount > $1.lookCount : $0.tag < $1.tag }
+    }
+
+    static func searchTags(query: String) -> [TagCount] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !term.isEmpty else { return [] }
+        return trendingTags.filter { $0.tag.contains(term) }
+    }
+
+    /// Mirrors search_fit_checks: text over title, caption, occasion and tags; exact tag; sort.
+    static func searchLooks(query: String?, tag: String?, sort: LookSort, offset: Int, limit: Int) -> API.FeedPageResult {
+        let term = (query ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let wantedTag = (tag ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let matching = publicFeed.filter { !isExpired($0.expiresAt) }.filter { item in
+            let labels = (item.tags ?? []).map { $0.lowercased() }
+                + (item.occasion ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            let text = [item.votePrompt, item.caption, item.occasion].compactMap { $0?.lowercased() } + labels
+            return (term.isEmpty || text.contains { $0.contains(term) })
+                && (wantedTag.isEmpty || labels.contains(wantedTag))
+        }
+        let ordered = sort == .popular
+            ? matching.sorted { $0.totalVotes != $1.totalVotes ? $0.totalVotes > $1.totalVotes : $0.createdAt > $1.createdAt }
+            : matching.sorted { $0.createdAt > $1.createdAt }
+        let page = Array(ordered.dropFirst(offset).prefix(max(0, limit)))
+        return API.FeedPageResult(items: page, fetchedCount: page.count)
+    }
+
     static func feedPage(offset: Int, limit: Int, search: String, occasion: String?,
                          followingIDs: Set<UUID>?) -> API.FeedPageResult {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
