@@ -4,6 +4,8 @@ An iPhone app for deciding what to wear. You post 2 or 4 outfit photos, and othe
 
 I'm building it in SwiftUI with a Supabase backend. It's in beta on TestFlight.
 
+![Two CLO-V screens: the feed asking which of two looks feels more effortless, and the welcome screen](docs/clo-v.jpg)
+
 ## What it does
 
 **Voting.** Each post is called a Fit-Check. You swipe between the photos and press and hold the one you want to vote for. You can change your mind while voting is open, comment on a specific photo, and say why you picked it.
