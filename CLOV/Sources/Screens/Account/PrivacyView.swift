@@ -15,8 +15,9 @@ struct PrivacyView: View {
 
             Section("What we store") {
                 privacyRow("Account", "Email address and a user ID so you can sign in and keep your account secure.")
-                privacyRow("Profile", "Nickname, avatar, and style preferences that you choose to show to other users.")
-                privacyRow("Photos", "Fit-Check and wardrobe photos that you upload. Photos are stored privately and shown through temporary secure links.")
+                privacyRow("Profile", "Nickname, avatar, and style preferences that you choose to show to other users. Your avatar is public: anyone with its link can open it.")
+                privacyRow("Photos", "Fit-Check and wardrobe photos that you upload. These are stored privately and shown through temporary secure links.")
+                privacyRow("Finding you", "People signed in to CLO-V can find your profile by nickname, account code, or your exact email address or phone number. They don't see your email or phone number in the results.")
                 privacyRow("Virtual try-on", "Optional. When you tap Try on, the full-body photo you pick and your selected wardrobe photos are sent to WEARFITS to make a preview image. We don't save the full-body photo.")
                 privacyRow("Activity", "Votes, short comments, friendships, and wardrobe categories needed for the app to work.")
             }
