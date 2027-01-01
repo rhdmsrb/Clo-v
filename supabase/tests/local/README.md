@@ -91,3 +91,16 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/local/95_search.sql
 Expect `ALL PASS`. It checks visibility (friends-only, blocks, ended, private),
 LIKE escaping, tag matching, sort order, people search limits, that anon can't
 call the functions, and both rollbacks.
+
+## Account quotas
+
+On a fresh disposable PostgreSQL 17 database, set up exactly as for the attack
+suite above (bootstrap, storage stub, the 2026-12-06 snapshot and its five
+migrations), then:
+
+```sh
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/local/96_account_quotas.sql
+```
+
+Expect `ALL PASS`. It applies the migration itself (twice), checks the daily and
+total file limits per bucket and the daily `feed_events` limit, and runs the rollback.
